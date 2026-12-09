@@ -39,7 +39,7 @@ finishes it.
   _Done when:_ the PR has a table of every setting (kept, fixed, removed, added, and why); every remaining
   control has a test or a `yarn sim --param` run showing it changes the simulation; `params.js` and the UI
   list the same settings.
-- [ ] **7. Learning report.** `yarn report` turns `runs/*.json` into a static HTML page of fitness curves.
+- [x] **7. Learning report.** `yarn report` turns `runs/*.json` into a static HTML page of fitness curves.
 
 ## Phase 2: performance
 

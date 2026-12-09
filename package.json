@@ -25,7 +25,8 @@
     "test": "node --test",
     "verify": "yarn lint && yarn typecheck && yarn test && yarn build",
     "sim": "node scripts/sim.js",
-    "bench": "node scripts/bench.js"
+    "bench": "node scripts/bench.js",
+    "report": "node scripts/report.js"
   },
   "engines": {
     "node": ">=20"
