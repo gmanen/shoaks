@@ -105,6 +105,21 @@ export default class Volume {
         }
     }
 
+    /**
+     * Deep copy of the values. Gradients start at zero: they belong to one backward pass, not to the genes.
+     */
+    clone() {
+        const copy = new Volume(this.width, this.height, this.depth, 0.0)
+
+        for (let d = 0; d < this.depth; d++) {
+            for (let h = 0; h < this.height; h++) {
+                copy.data[d][h].set(this.data[d][h])
+            }
+        }
+
+        return copy
+    }
+
     toArray() {
         const dataArray = []
 

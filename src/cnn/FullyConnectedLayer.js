@@ -101,8 +101,9 @@ export default class FullyConnectedLayer extends Layer {
         return new FullyConnectedLayer({
             nbNeurons: this.nbNeurons,
             inputShape: this.inputShape,
-            weights: this.weights,
-            biases: this.biases
+            // Deep copies: a clone that shared Volumes with its source would change it when mutated.
+            weights: this.weights.map(volume => volume.clone()),
+            biases: this.biases.clone()
         })
     }
 }

@@ -10,7 +10,7 @@ finishes it.
 
 ## Phase 1: fix learning
 
-- [ ] **1. Fix crossover.** The child gets genes from both parents as deep copies; parents are untouched.
+- [x] **1. Fix crossover.** The child gets genes from both parents as deep copies; parents are untouched.
   _Done when:_ unit tests on child vs parent weights pass.
 - [ ] **2. Fix roulette selection**, and add tournament selection as an option.
   _Done when:_ a statistical test shows selection frequency tracks fitness share.
