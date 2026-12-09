@@ -1,0 +1,116 @@
+// @ts-check
+/**
+ * Micro and macro benchmarks. Prints median time per operation and the change against
+ * bench/baseline.json.
+ *
+ *   yarn bench                 # run and compare with the stored baseline
+ *   yarn bench --save          # run and overwrite the baseline
+ *   yarn bench --filter tick   # only cases whose name contains "tick"
+ *
+ * Timings depend on the machine: compare runs made on the same machine. For a PR, run
+ * `yarn bench` on master and on your branch, back to back.
+ */
+import {parseArgs} from 'node:util'
+import {existsSync, mkdirSync, readFileSync, writeFileSync} from 'node:fs'
+import {fileURLToPath} from 'node:url'
+import World from '../src/sim/world.js'
+import Brain from '../src/motile/brain.js'
+import {Circle} from '../src/quadtree/quadtree.js'
+import {setSeed, random} from '../src/core/random.js'
+
+const baselinePath = fileURLToPath(new URL('../bench/baseline.json', import.meta.url))
+
+const {values} = parseArgs({
+    options: {
+        save: {type: 'boolean', default: false},
+        filter: {type: 'string', default: ''},
+        samples: {type: 'string', default: '9'},
+    },
+})
+
+const samples = parseInt(values.samples ?? '9', 10)
+
+/**
+ * @typedef {object} Case
+ * @property {string} name
+ * @property {() => (() => void)} setup returns the function to time
+ * @property {number} opsPerSample how many calls make one sample
+ */
+
+/** @type {Case[]} */
+const cases = [
+    {
+        name: 'brain.evaluate (shoak, 91 inputs)',
+        opsPerSample: 200,
+        setup: () => {
+            setSeed(1)
+            const brain = new Brain(91, 1, 2)
+            brain.randomize()
+            const sight = Array.from({length: 91}, () => random())
+            return () => { brain.evaluate(sight.concat([0.5])) }
+        },
+    },
+    {
+        name: 'quadtree.query r=300 (180 motiles)',
+        opsPerSample: 500,
+        setup: () => {
+            const world = new World({frenzySize: 30}, {seed: 1})
+            const circle = new Circle(600, 300, 300)
+            return () => { world.qtree.query(circle, {types: ['foish']}) }
+        },
+    },
+    ...[30, 100, 300].map(frenzySize => ({
+        name: `world.step (${frenzySize} shoak brains, ${frenzySize * 5} foishes)`,
+        opsPerSample: frenzySize >= 300 ? 1 : 5,
+        setup: () => {
+            const world = new World({frenzySize}, {seed: 1})
+            for (let i = 0; i < 20; i++) world.step() // warm up past the first frames
+            return () => { world.step() }
+        },
+    })),
+]
+
+/** @param {number[]} values */
+const median = (values) => {
+    const sorted = [...values].sort((a, b) => a - b)
+    const mid = sorted.length >> 1
+    return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2
+}
+
+/** @type {Record<string, number>} */
+const baseline = existsSync(baselinePath) ? JSON.parse(readFileSync(baselinePath, 'utf8')).results : {}
+/** @type {Record<string, number>} */
+const results = {}
+
+for (const benchCase of cases) {
+    if (values.filter && !benchCase.name.includes(values.filter)) continue
+
+    const fn = benchCase.setup()
+
+    // Warm-up so the JIT has compiled the hot paths
+    for (let i = 0; i < benchCase.opsPerSample; i++) fn()
+
+    const timings = []
+    for (let s = 0; s < samples; s++) {
+        const start = performance.now()
+        for (let i = 0; i < benchCase.opsPerSample; i++) fn()
+        timings.push((performance.now() - start) / benchCase.opsPerSample)
+    }
+
+    const ms = median(timings)
+    results[benchCase.name] = Number(ms.toFixed(4))
+
+    const before = baseline[benchCase.name]
+    const change = before ? ` (${ms > before ? '+' : ''}${((ms / before - 1) * 100).toFixed(1)}% vs baseline ${before} ms)` : ''
+    console.log(`${benchCase.name.padEnd(48)} ${ms.toFixed(4).padStart(10)} ms/op${change}`)
+}
+
+if (values.save) {
+    mkdirSync(fileURLToPath(new URL('../bench/', import.meta.url)), {recursive: true})
+    writeFileSync(baselinePath, JSON.stringify({
+        node: process.version,
+        date: new Date().toISOString().slice(0, 10),
+        results: {...baseline, ...results},
+    }, null, 2) + '\n')
+    console.log(`Saved ${baselinePath}`)
+}

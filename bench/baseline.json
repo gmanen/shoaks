@@ -1,0 +1,11 @@
+{
+  "node": "v22.23.5",
+  "date": "2026-12-09",
+  "results": {
+    "brain.evaluate (shoak, 91 inputs)": 0.7358,
+    "quadtree.query r=300 (180 motiles)": 0.0076,
+    "world.step (30 shoak brains, 150 foishes)": 30.1076,
+    "world.step (100 shoak brains, 500 foishes)": 99.8729,
+    "world.step (300 shoak brains, 1500 foishes)": 303.7028
+  }
+}

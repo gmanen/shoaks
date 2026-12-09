@@ -49,7 +49,7 @@ export default class Convolution1DLayer extends Layer {
                 this.output.data[kernelIndex][0][step] = this.biases.data[0][0][kernelIndex]
 
                 for (let kernelSizeIndex = 0; kernelSizeIndex < this.kernelSize; kernelSizeIndex++) {
-                    let inputWidthOffset = offset + kernelSizeIndex
+                    const inputWidthOffset = offset + kernelSizeIndex
 
                     for (let inputDepthIndex = 0; inputDepthIndex < input.depth; inputDepthIndex++) {
                         if (inputWidthOffset >= 0 && inputWidthOffset < input.width) {

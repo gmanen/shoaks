@@ -1,53 +1,23 @@
-# Shoaks Docker workflow
+# Shoaks
 
-Ce dépôt inclut désormais une configuration Docker pour développer et tester l'application Vite.
+Predators ("shoaks") hunt prey ("foishes") in a 2D world. Every agent sees through raycast vision and
+decides with a neural network written from scratch; a genetic algorithm evolves the population.
+Flocking, a quadtree, the CNN layers and the GA are all hand-written, as a way to learn how they work.
 
-## Construction de l'image
-
-La construction utilise l'image de base `node:20-alpine` et exécute `npm ci` (ou `npm install` si aucun `package-lock.json` n'est présent). Avant de lancer la construction pour la première fois, générez un `package-lock.json` local si nécessaire :
-
-```bash
-npm install --package-lock-only
-```
-
-Puis construisez l'image :
+## Run it
 
 ```bash
-docker compose build
+yarn install
+yarn dev          # browser app on http://localhost:5173 (add ?seed=42 to replay a run)
+yarn sim --seed 42 --ticks 20000   # headless run, prints stats
+yarn verify       # lint, type check, tests, build
+yarn bench        # benchmarks against bench/baseline.json
 ```
 
-## Développement avec hot-reload
+Requires Node 20+ and Yarn 1. With Docker: `docker compose up` (dev server) or
+`docker compose --profile tests run tests`.
 
-Lancez le serveur de développement Vite via Docker avec le hot-reload (grâce à `stdin_open: true` et `tty: true`) :
+## Working on it
 
-```bash
-docker compose up
-```
-
-Le serveur est exposé sur [http://localhost:5173](http://localhost:5173).
-
-## Lancer les tests
-
-Vous pouvez exécuter les tests Mocha directement dans le même conteneur :
-
-```bash
-docker compose run app npm test
-```
-
-Un service dédié, désactivé par défaut, est également fourni. Activez le profil `tests` pour lancer les tests ou d'autres commandes (benchmarks par exemple) sans affecter le service de développement :
-
-```bash
-docker compose --profile tests run --rm tests
-```
-
-Adaptez la commande `command:` dans `docker-compose.yml` pour lancer `npm run benchmark:shoaks`, `npm run benchmark:layers`, etc.
-
-## Arrêt et nettoyage
-
-Arrêtez les services avec `Ctrl+C`, puis supprimez les conteneurs arrêtés si besoin :
-
-```bash
-docker compose down
-```
-
-Le volume nommé `node_modules` conserve les dépendances installées dans le conteneur afin d'accélérer les reconstructions.
+Read [CLAUDE.md](CLAUDE.md) for the architecture, conventions and how changes are verified, and
+[ROADMAP.md](ROADMAP.md) for what comes next.

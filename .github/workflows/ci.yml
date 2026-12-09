@@ -3,11 +3,11 @@ name: CI
 on:
   push:
     branches:
-      - '**'
+      - master
   pull_request:
 
 jobs:
-  build-and-test:
+  verify:
     runs-on: ubuntu-latest
 
     steps:
@@ -20,17 +20,35 @@ jobs:
           node-version: 20
           cache: 'yarn'
 
-      - name: Enable Corepack
-        run: corepack enable
-
-      - name: Use Yarn 1.x
-        run: corepack prepare yarn@1.22.22 --activate
-
       - name: Install dependencies
         run: yarn install --frozen-lockfile
+
+      - name: Lint
+        run: yarn lint
+
+      - name: Type check
+        run: yarn typecheck
+
+      - name: Test
+        run: yarn test
 
       - name: Build
         run: yarn build
 
-      - name: Test
-        run: yarn test
+      - name: Simulation smoke run
+        run: yarn sim --seeds 1,2 --ticks 1500 --check
+
+  bench:
+    # Informational only: shared runners are too noisy to gate on timings
+    runs-on: ubuntu-latest
+    continue-on-error: true
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'yarn'
+      - run: yarn install --frozen-lockfile
+      - name: Benchmarks
+        run: yarn bench --filter "30 shoak" >> "$GITHUB_STEP_SUMMARY" && yarn bench --filter brain >> "$GITHUB_STEP_SUMMARY"

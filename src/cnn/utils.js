@@ -1,28 +1,5 @@
-let returnV = false
-let vVal = 0.0
-const randomGaussianAndrej = () => {
-    if (returnV) {
-        returnV = false
-        return vVal
-    }
-
-    const u = 2 * Math.random() - 1
-    const v = 2 * Math.random() - 1
-    const r = u * u + v * v
-
-    if (r === 0 || r > 1) {
-        return randomGaussianAndrej()
-    }
-
-    const c = Math.sqrt(-2 * Math.log(r) / r)
-
-    vVal = v * c
-    returnV = true
-
-    return u * c
-}
-
-export const randomGaussian = (mean = 0, deviation = 1) => mean + randomGaussianAndrej() * deviation
+// Gaussian draws come from the seeded generator so weight init is reproducible
+export {randomGaussian} from '../core/random.js'
 
 export const dotProduct = (weights, input) => {
     const output = []

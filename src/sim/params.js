@@ -1,0 +1,81 @@
+// @ts-check
+/**
+ * Every tunable of the simulation, with its default. The browser UI overrides these
+ * from its sliders; the headless runner overrides them from the command line.
+ *
+ * Rates named `*MutationRate` and `*ReproductionRate` are percentages, as shown in the UI.
+ */
+const defaults = {
+    width: 1200,
+    height: 600,
+    /** Distance from the walls at which motiles get pushed back */
+    padding: 10,
+
+    /** Number of shoaks (predators) */
+    frenzySize: 30,
+    /** Foishes per shoak: school size = frenzySize * schoolSize */
+    schoolSize: 5,
+
+    shoakMutationRate: 10,
+    foishMutationRate: 10,
+    shoakReproductionRate: 0.1,
+    foishReproductionRate: 0.1,
+    shoakHungerRate: 0.08,
+
+    /** Unused by the current fixed brain architecture, kept for the UI */
+    shoakNNComplexity: 1,
+    foishNNComplexity: 1,
+    shoakNNSize: 12,
+    foishNNSize: 12,
+
+    shoakSightRadius: 300,
+    foishSightRadius: 200,
+    /** Field of view in degrees */
+    shoakFov: 90,
+    foishFov: 300,
+    /** Rays per degree of field of view */
+    shoakResolution: 1,
+    foishResolution: 1,
+
+    /** Brain outputs kept per tracked shoak for the stats chart */
+    shoakNNHistorySize: 400,
+
+    /** Foish brains are switched off: foishes only flock (see roadmap) */
+    foishBrains: false,
+}
+
+/** @typedef {typeof defaults} Params */
+
+/** @type {Readonly<Params>} */
+export const defaultParams = Object.freeze(defaults)
+
+/**
+ * Merge overrides into the defaults, coercing numeric strings (from the UI or CLI) to numbers.
+ * @param {Partial<Record<keyof Params, unknown>>} [overrides]
+ * @returns {Params}
+ */
+export const resolveParams = (overrides = {}) => {
+    /** @type {Record<string, unknown>} */
+    const resolved = {...defaultParams}
+
+    for (const [key, value] of Object.entries(overrides)) {
+        if (!(key in defaultParams)) {
+            throw new Error(`Unknown simulation parameter "${key}"`)
+        }
+
+        if (value === undefined || value === null) continue
+
+        const defaultValue = /** @type {Record<string, unknown>} */ (defaultParams)[key]
+        if (typeof defaultValue === 'number') {
+            const number = Number(value)
+            if (!Number.isFinite(number)) throw new Error(`Parameter "${key}" must be a number, got ${String(value)}`)
+            resolved[key] = number
+        } else if (typeof defaultValue === 'boolean') {
+            resolved[key] = value === true || value === 'true' || value === 1 || value === '1'
+        } else {
+            resolved[key] = value
+        }
+    }
+
+    return /** @type {Params} */ (resolved)
+}

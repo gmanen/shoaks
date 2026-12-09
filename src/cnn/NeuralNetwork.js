@@ -17,15 +17,15 @@ export default class NeuralNetwork {
         let activationFunction
         const currentLayersLength = this.layers.length
 
-        if (currentLayersLength === 0 && !params.hasOwnProperty('inputShape')) {
+        if (currentLayersLength === 0 && !Object.hasOwn(params, 'inputShape')) {
             throw new Error('First layer must have explicit input shape')
         }
 
-        if (!params.hasOwnProperty('inputShape')) {
+        if (!Object.hasOwn(params, 'inputShape')) {
             params.inputShape = this.layers[currentLayersLength - 1].getOutputShape()
         }
 
-        if (params.hasOwnProperty('activation')) {
+        if (Object.hasOwn(params, 'activation')) {
             if (['relu', 'sigmoid', 'tanh'].indexOf(params.activation) < 0) {
                 throw new Error('Unknown activation function "' + params.activation + '". Available functions : ' + ['relu', 'sigmoid', 'tanh'].join(', '))
             }
@@ -47,7 +47,7 @@ export default class NeuralNetwork {
         } else if ('tanh' === type) {
             layer = new TanhLayer(params)
         } else if ('softmax' === type) {
-            if (!params.hasOwnProperty('nbClasses')) {
+            if (!Object.hasOwn(params, 'nbClasses')) {
                 throw new Error("param 'nbClasses' is required for Softmax layer")
             }
 
@@ -60,7 +60,7 @@ export default class NeuralNetwork {
 
             layer = new SoftmaxLayer({inputShape: fcLayer.getOutputShape()})
         } else if ('regression' === type) {
-            if (!params.hasOwnProperty('nbOutputs')) {
+            if (!Object.hasOwn(params, 'nbOutputs')) {
                 throw new Error("param 'nbClasses' is required for Regression layer")
             }
 

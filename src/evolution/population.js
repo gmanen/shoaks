@@ -1,4 +1,5 @@
 import Graveyard from './graveyard.js'
+import {random} from '../core/random.js'
 
 export default class Population {
     constructor(size, reproductionRate, mutationRate, generateIndividual) {
@@ -13,6 +14,8 @@ export default class Population {
         this.aliveBest = null
         this.generation = 1
         this.nextId = 1
+        /** Log selection details to the console */
+        this.debug = false
     }
 
     populate() {
@@ -46,7 +49,7 @@ export default class Population {
         const corpses = this.graveyard.corpses
 
         for (let i = 0; i < this.size; i++) {
-            if ((corpses.length < 2) || p.random() <= 0.5) {
+            if ((corpses.length < 2) || random() <= 0.5) {
                 created = created.concat(this.reproduceAsexually(this.select(1, corpses)))
             } else {
                 created = created.concat(this.reproduceSexually([this.select(2, corpses, true)]))
@@ -102,7 +105,7 @@ export default class Population {
 
         if (this.individuals.length < this.size) {
             for (let i = 0; i < this.size - this.individuals.length; i++) {
-                const roll = p.random()
+                const roll = random()
 
                 if (roll < this.reproductionRate) {
                     if ((this.individuals.length < 2) || roll <= this.reproductionRate / 2) {
@@ -157,7 +160,7 @@ export default class Population {
         let minFitness = Infinity
         let maxFitness = 0
 
-        for (let individual of population) {
+        for (const individual of population) {
             const fitness  = individual.fitness()
 
             sumFitness += fitness
@@ -166,19 +169,19 @@ export default class Population {
             if (fitness > maxFitness) maxFitness = fitness
         }
 
-        if (debug) {
+        if (this.debug) {
             console.log('Selecting '+number+' individuals out of '+ population.length + ' (max fitness = '+Math.pow(maxFitness, 1/4).toFixed(2)+', min fitness = '+Math.pow(minFitness, 1/4).toFixed(2)+')')
         }
 
         for (let i = 0; i < number; i++) {
-            const random = p.random()
+            const roll = random()
             let offset = population[0].fitness()
             let selected = population[0]
 
             for (let j = 1; j < population.length && population[0] === selected; j++) {
                 offset += population[j].fitness() / sumFitness
 
-                if (random <= offset) {
+                if (roll <= offset) {
                     selected = population[j]
                 }
             }
@@ -188,7 +191,7 @@ export default class Population {
                 sumFitness -= selected.fitness()
             }
 
-            if (debug) {
+            if (this.debug) {
                 console.log('Selected fitness '+selected.score.toFixed(2))
             }
 

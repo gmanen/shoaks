@@ -1,6 +1,7 @@
 import NeuralNetwork from '../cnn/NeuralNetwork.js'
 import Volume from '../cnn/Volume.js'
 import {flatten} from '../cnn/utils.js'
+import {random, randomGaussian} from '../core/random.js'
 
 export default class Brain {
     constructor(sightInputs, additionalInputs = 0, outputs) {
@@ -71,7 +72,7 @@ export default class Brain {
     crossoverNeuralNet(myNN, parentNN) {
         for (let layerIndex = 0; layerIndex < myNN.layers.length; layerIndex++) {
             for (let i = 0; i < myNN.layers[layerIndex].biases.length; i++) {
-                if (p.random() < 0.5) { // Picks the other parent
+                if (random() < 0.5) { // Picks the other parent
                     myNN.layers[layerIndex].biases[i] = parentNN.layers[layerIndex].biases[i]
                     myNN.layers[layerIndex].weights[i] = parentNN.layers[layerIndex].weights[i]
                 }
@@ -136,8 +137,8 @@ export default class Brain {
         for (let d = 0; d < volume.depth; d++) {
             for (let h = 0; h < volume.height; h++) {
                 for (let w = 0; w < volume.width; w++) {
-                    if (p.random() < rate) {
-                        volume.data[d][h][w] += p.randomGaussian(0, 1 / sqrtNbWeights)
+                    if (random() < rate) {
+                        volume.data[d][h][w] += randomGaussian(0, 1 / sqrtNbWeights)
                     }
                 }
             }
