@@ -20,7 +20,7 @@ finishes it.
   _Done when:_ layer tests against hand-computed outputs pass.
 - [ ] **5. Turn foish brains back on** behind `params.foishBrains`.
   _Done when:_ foish survival time improves in seeded runs.
-- [ ] **6. Learning report.** `yarn report` turns `runs/*.json` into a static HTML page of fitness curves.
+- [x] **6. Learning report.** `yarn report` turns `runs/*.json` into a static HTML page of fitness curves.
 
 ## Phase 2: performance
 

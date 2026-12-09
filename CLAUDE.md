@@ -26,6 +26,7 @@ init scale, what this gradient is, why this selection scheme), not the syntax.
 | `yarn sim --seeds 1,2,3 --ticks 5000 --out runs/x.json` | Several seeds, full per-generation stats to a file |
 | `yarn sim --param frenzySize=100 --param foishBrains=true` | Override any param from `src/sim/params.js` |
 | `yarn sim --ticks 1500 --check` | Smoke test used in CI: fails on exceptions or non-finite weights |
+| `yarn report runs/before.json runs/after.json` | Static HTML page of per-generation curves (`runs/report.html`); no files = every `runs/*.json`, `--smooth N` for a trailing mean |
 | `yarn bench` | Benchmarks, compared against `bench/baseline.json` (`--save` to update, `--filter` to select) |
 | `yarn dev` | Vite dev server for the browser app |
 
@@ -44,7 +45,7 @@ src/
   quadtree/    spatial index + Circle/Line/Rectangle shapes and ray intersection
   render/      draw.js: p5 drawing, reads the world and never changes it
   sketch.js    browser entry: UI controls, p5 canvases, amCharts stats chart
-scripts/       sim.js (headless runner), bench.js (benchmarks)
+scripts/       sim.js (headless runner), bench.js (benchmarks), report.js + lib/report.js (learning report)
 test/          *.test.js, run by `node --test`
 ```
 
