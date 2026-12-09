@@ -111,3 +111,49 @@ describe('Brain.crossover', () => {
         assert.notDeepStrictEqual(a, b)
     })
 })
+
+describe('Brain.evaluate', () => {
+    beforeEach(() => setSeed(1))
+
+    it('outputs depend on what the agent sees, even when declared extras are not passed', () => {
+        // Regression: shoaks declare one extra input but called evaluate(sight) without it. The dense input
+        // shrank by one, the FC layer read it as NaN, ReLU turned every NaN into 0 and the brain output only
+        // its last biases: a constant speed and turn, so shoaks drove in circles whatever they saw.
+        const brain = new Brain(SIGHT, EXTRA, OUTPUTS)
+        brain.randomize()
+        const blind = Array.from(brain.evaluate(new Array(SIGHT).fill(0)))
+        const seeing = Array.from(brain.evaluate(sampleInput()))
+
+        assert.ok(seeing.every(Number.isFinite))
+        assert.notDeepStrictEqual(seeing, blind)
+    })
+})
+
+describe('Brain.randomize', () => {
+    beforeEach(() => setSeed(1))
+
+    it('starts biases at 0 and weights at He scale, sd sqrt(2 / fan-in)', () => {
+        const brain = new Brain(SIGHT, EXTRA, OUTPUTS)
+        brain.randomize()
+
+        // First dense layer: fan-in = flattened conv output + the extra input.
+        const dense = brain.denseNet.layers[0]
+        const values = dense.weights.flatMap(volume => Array.from(volume.data[0][0]))
+        const sd = Math.sqrt(values.reduce((sum, value) => sum + value * value, 0) / values.length)
+
+        assert.ok(Math.abs(sd - Math.sqrt(2 / dense.inputSize)) < 0.1 * Math.sqrt(2 / dense.inputSize), 'sd ' + sd)
+
+        for (const layer of trainableLayers(brain)) {
+            assert.ok(Array.from(layer.biases.data[0][0]).every(value => value === 0))
+        }
+    })
+
+    it('a fresh brain that sees nothing and has no extras outputs exactly 0', () => {
+        // Zero input times any weight plus zero biases is zero at every layer: a blind newborn goes
+        // straight at base speed instead of circling.
+        const brain = new Brain(SIGHT, EXTRA, OUTPUTS)
+        brain.randomize()
+
+        assert.deepStrictEqual(Array.from(brain.evaluate(new Array(SIGHT).fill(0), [0])), [0, 0])
+    })
+})

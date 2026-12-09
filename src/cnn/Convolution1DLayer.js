@@ -42,6 +42,12 @@ export default class Convolution1DLayer extends Layer {
     }
 
     feedForward(input) {
+        // The loop below runs over input.width, so a wider input would silently write past the output and a
+        // narrower one would leave stale values in it.
+        if (input.width !== this.inputShape[0] || input.height !== 1 || input.depth !== this.inputShape[2]) {
+            throw new Error('Conv1D expects input shape ' + JSON.stringify(this.inputShape) + ', got ' + JSON.stringify(input.getShape()))
+        }
+
         this.input = input
 
         for (let step = 0, offset = -this.padding; offset + this.kernelSize <= input.width + this.padding; step++, offset += this.stride) {
@@ -98,6 +104,8 @@ export default class Convolution1DLayer extends Layer {
             kernelSize: this.kernelSize,
             inputShape: this.inputShape,
             stride: this.stride,
+            // Without the padding the clone slid its kernels over fewer positions and left the last outputs at 0.
+            padding: this.padding,
             outputShape: this.outputShape,
             // Deep copies: a clone that shared Volumes with its source would change it when mutated.
             weights: this.weights.map(volume => volume.clone()),

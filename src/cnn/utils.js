@@ -30,6 +30,21 @@ export const addVector = (alice, bob) => {
 export const sigmoid = (value) => 1 / (1 + Math.exp(-value))
 
 export const flatten = (array, output) => {
+    // A typed array is already flat: copy it. The generic walk below only descends into plain Arrays, so it
+    // used to treat a whole Float64Array as one number and write NaN.
+    if (ArrayBuffer.isView(array)) {
+        const typed = /** @type {Float64Array} */ (array)
+        const flatTyped = output || new Float64Array(typed.length)
+
+        if (flatTyped.length !== typed.length) {
+            throw new Error('flatten: output has length ' + flatTyped.length + ', input has ' + typed.length)
+        }
+
+        flatTyped.set(typed)
+
+        return flatTyped
+    }
+
     const iterable = array && typeof array.toArray === 'function' ? array.toArray() : array
 
     let flat = output
