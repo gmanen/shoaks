@@ -30,23 +30,38 @@ finishes it.
   _Done when:_ `yarn bench` tick time drops at 100 brains.
 - [ ] **9. Batched brain evaluation** and a "think every N ticks" option.
   _Done when:_ 500 brains under 16 ms per tick.
-- [ ] **10. Simulation in a Web Worker**, rendering from snapshots.
+- [ ] **10. Render profiling.** `yarn bench` only times `world.step`. Measure draw time against step time in
+  the browser at 200, 2,000 and 10,000 agents.
+  _Done when:_ the numbers are in the bench output or the learning report. They decide whether the renderer
+  ever needs to change (see the note below).
+- [ ] **11. Cheaper drawing in `src/render/draw.js`.** Cache the HSB colour strings and batch draws per colour.
+  Today `color('hsba(...)')` is parsed once per agent per frame.
+  _Done when:_ the render timing from task 10 drops, with the same picture.
+- [ ] **12. Simulation in a Web Worker**, rendering from snapshots. The worker posts a transferable
+  `Float32Array` (x, y, heading, colour, radius per agent) each tick. p5 stays on the main thread because it
+  can't run in a worker.
   _Done when:_ the UI holds 60 fps with 500 brains.
-- [ ] **11. Move CDN libraries to npm** (p5, amCharts, Bootstrap), or replace them.
-  _Done when:_ the build has no CDN script tags. A comparison of rendering options is being written separately.
+- [ ] **13. Upgrade p5 0.9 to 2.x from npm** and drop the CDN tag and the `p5.dom` addon (2.x includes it).
+  Watch the breaking changes: async `setup()` replaces `preload()`, and `createVector()` no longer defaults
+  to 3D. Move amCharts and Bootstrap to npm in the same spirit.
+  _Done when:_ the top-down view and both POV views render the same, with no CDN script tags.
+
+Renderer note: p5 stays. Swap it (Canvas 2D first, then WebGL2) only if task 10 shows drawing takes more than
+about 20% of the frame. WebGPU is worth a look later for batched brain and raycast compute, not for drawing.
+See the [rendering comparison](https://claude.ai/artifact/Q3YV1H3EhaaKxX9hVCgkua).
 
 ## Phase 3: backpropagation
 
-- [ ] **12. Backward pass for every layer**, from scratch.
+- [ ] **14. Backward pass for every layer**, from scratch.
   _Done when:_ numerical gradient checks pass for every layer.
-- [ ] **13. Optimisers** (SGD, then Adam) and a toy supervised task.
+- [ ] **15. Optimisers** (SGD, then Adam) and a toy supervised task.
   _Done when:_ a net learns XOR or a 1D pattern in tests.
 
 ## Phase 4: reinforcement learning
 
-- [ ] **14. Gym-style API on `World`:** `reset(seed)`, `step(actions)`, observations, rewards.
+- [ ] **16. Gym-style API on `World`:** `reset(seed)`, `step(actions)`, observations, rewards.
   _Done when:_ a random policy runs headless.
-- [ ] **15. REINFORCE with baseline** for shoaks.
+- [ ] **17. REINFORCE with baseline** for shoaks.
   _Done when:_ it beats the GA on the same seeds and compute budget.
-- [ ] **16. Actor-critic (A2C)**, then maybe PPO. Same comparison, curves in the report.
-- [ ] **17. Mixed mode:** GA across generations, RL within a lifetime. Compared in the report.
+- [ ] **18. Actor-critic (A2C)**, then maybe PPO. Same comparison, curves in the report.
+- [ ] **19. Mixed mode:** GA across generations, RL within a lifetime. Compared in the report.
