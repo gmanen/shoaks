@@ -22,6 +22,11 @@ const defaults = {
     foishReproductionRate: 0.1,
     shoakHungerRate: 0.08,
 
+    /** How parents are picked: 'roulette' (fitness-proportionate) or 'tournament' (best of `tournamentSize`) */
+    selection: 'roulette',
+    /** Contestants per tournament; higher means stronger selection pressure */
+    tournamentSize: 3,
+
     /** Unused by the current fixed brain architecture, kept for the UI */
     shoakNNComplexity: 1,
     foishNNComplexity: 1,
