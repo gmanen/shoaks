@@ -1,10 +1,10 @@
 import {motileBehaviors} from './motile.js'
-import {canSee} from './sighted.js'
+import {canSee, rayCount} from './sighted.js'
 import Brain from './brain.js'
 import {Circle} from '../quadtree/quadtree.js'
 import Vec2 from '../core/vec2.js'
 import {random} from '../core/random.js'
-import {constrain, map, radians} from '../core/math.js'
+import {map, radians} from '../core/math.js'
 
 const generateCircle = self => {
     return new Circle(self.position.x, self.position.y, self.radius)
@@ -30,7 +30,8 @@ const Shoak = (world, id, brain, shoakColor) => {
     const neuralNetHistorySize = Math.max(1, Math.floor(params.shoakNNHistorySize) || 400)
 
     if (!brain) {
-        brain = new Brain(fov * resolution + 1, 1, 2)
+        // The conv net reads the rays; hunger is a separate input of the dense net, since it is not a direction.
+        brain = new Brain(rayCount(fov, resolution), 1, 2)
         brain.randomize()
     }
 
@@ -84,10 +85,14 @@ const Shoak = (world, id, brain, shoakColor) => {
         think: (shouldLogOutputs = false) => {
             const sight = self.see(world.qtree, ['foish'], self.sight)
             const halfFov = radians(self.fov / 2)
-            const result = self.brain.evaluate(sight.concat([1 - self.mass / self.maxMass]))
+            const hunger = 1 - self.mass / self.maxMass
+            const result = self.brain.evaluate(sight, [hunger])
 
             const mag = self.baseSpeed + result[0]
-            const direction = constrain(result[1], -halfFov, halfFov)
+            // tanh squashes the raw output smoothly into (-halfFov, halfFov). A hard clamp threw away every change in
+            // the output once it was past the limit, so a brain pinned beyond it turned at a constant rate whatever it
+            // saw; with tanh a bigger output still turns a bit more, and mutations keep having an effect.
+            const direction = halfFov * Math.tanh(result[1])
 
             if (shouldLogOutputs) {
                 logNeuralNetResult(result[0], result[1])
@@ -167,11 +172,21 @@ const Shoak = (world, id, brain, shoakColor) => {
             self.brain.mutate(mutationRate)
         },
 
+        /**
+         * Fitness = score (mass eaten) x a spinning factor in [0.1, 1].
+         *
+         * The factor goes linearly from 0.1 to 1 as the SD of the turn over the first 200 frames goes from 0 to 5
+         * degrees. A brain whose turn never changes ignores its eyes (it circles or goes straight), so it should
+         * rarely be picked, but a lucky circler that ate a lot keeps a tenth of its score instead of 0: with fitness
+         * 0 for almost everyone, selection has nothing to work with.
+         *
+         * No power: the old (score x sd)^4 handed almost every birth to the single best shoak, which with only 30
+         * individuals wipes out diversity in a few generations. Linear roulette keeps pressure proportional.
+         */
         fitness: () => {
-            // If the standard deviation of the rotation decisions of the Neural Net is below a certain value, reduce drastically the shark fitness to reduce its chances to be selected for reproduction
-            const sd = map(self.angleSD, 0, Math.PI / 36, 0, 1, true)
+            const spinningFactor = map(self.angleSD, 0, Math.PI / 36, 0.1, 1, true)
 
-            return Math.pow(self.score * sd, 4)
+            return self.score * spinningFactor
         }
     })
 

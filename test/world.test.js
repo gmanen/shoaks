@@ -31,14 +31,32 @@ describe('World', () => {
         assert.notDeepStrictEqual(snapshot(run(1, 50)), snapshot(run(2, 50)))
     })
 
-    it('records generation stats when a species goes extinct', () => {
-        const world = run(1, 600)
-        const shoakGenerations = world.history.filter(g => g.species === 'shoak')
-        assert.ok(shoakGenerations.length >= 1, 'at least one shoak generation should end within 600 ticks')
-        for (const generation of shoakGenerations) {
-            assert.ok(generation.individuals > 0)
-            assert.ok(generation.bestScore >= generation.meanScore)
-            assert.ok(Number.isFinite(generation.meanFitness))
+    it('records a cohort entry every frenzySize shoak deaths, even when the population never goes extinct', () => {
+        const world = new World({frenzySize: 5}, {seed: 1})
+        let deaths = 0
+        let extinctions = 0
+        const remove = world.frenzy.remove.bind(world.frenzy)
+        world.frenzy.remove = (individual) => { deaths++; remove(individual) }
+
+        for (let i = 0; i < 1500; i++) {
+            if (world.frenzy.isExtinct()) extinctions++
+            world.step()
+        }
+
+        const cohorts = world.history.filter(g => g.species === 'shoak')
+        const recorded = cohorts.reduce((total, cohort) => total + cohort.individuals, 0)
+
+        assert.ok(cohorts.length >= 2, `expected several cohorts, got ${cohorts.length} from ${deaths} deaths`)
+        assert.deepStrictEqual(cohorts.map(c => c.generation), cohorts.map((_, i) => i + 1))
+        // Every death is in exactly one cohort, except the ones still waiting for their cohort to fill up.
+        assert.ok(recorded <= deaths && deaths - recorded < 5, `${recorded} recorded of ${deaths} deaths`)
+        // Only a cohort flushed by an extinction can be partial.
+        assert.ok(cohorts.filter(c => c.individuals !== 5).length <= extinctions)
+
+        for (const cohort of cohorts) {
+            assert.ok(cohort.individuals > 0)
+            assert.ok(cohort.bestScore >= cohort.meanScore)
+            assert.ok(Number.isFinite(cohort.meanFitness))
         }
     })
 

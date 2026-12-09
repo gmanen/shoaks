@@ -2,6 +2,22 @@ import {Circle, Line} from '../quadtree/quadtree.js'
 import Vec2 from '../core/vec2.js'
 import {dist, map, radians} from '../core/math.js'
 
+/**
+ * Number of rays `see()` casts (and so the length of the sight array), counted with the same loop.
+ * @param {number} fov field of view in degrees
+ * @param {number} resolution rays per degree
+ */
+export const rayCount = (fov, resolution) => {
+    const angleStepDegrees = 1 / resolution
+    let count = 0
+
+    for (let angle = -fov / 2; angle < fov / 2; angle += angleStepDegrees) {
+        count++
+    }
+
+    return count
+}
+
 export const canSee = (self) => ({
     // storedSight should be an array. It will be reset and then filled with the distance values of each closest point colliding with one of the rays to display the POV scene
     see: (qtree, types = [], storedSight) => {

@@ -141,3 +141,20 @@ describe('Population.select, tournament', () => {
         assert.throws(() => new Population(3, 0, 0, () => null, {selection: 'lottery'}), /selection/)
     })
 })
+
+describe('Graveyard', () => {
+    it('keeps only the most recent corpses up to its capacity', async () => {
+        const {default: Graveyard} = await import('../src/evolution/graveyard.js')
+        const graveyard = new Graveyard(3)
+
+        for (let i = 1; i <= 5; i++) graveyard.addCorpse(i)
+
+        assert.deepStrictEqual(graveyard.corpses, [3, 4, 5])
+    })
+
+    it('is twice the population size, so a long run does not keep every dead agent', () => {
+        const population = new Population(4, 0, 0, () => null)
+
+        assert.strictEqual(population.graveyard.capacity, 8)
+    })
+})

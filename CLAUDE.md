@@ -101,9 +101,12 @@ The owner reviews and merges. Do not merge, force-push shared branches, or delet
 
 ## Known state (December 2026)
 
-- Learning is broken; see ROADMAP.md phase 1. Crossover and `Brain.clone` (task 1) and selection
-  (task 2, `params.selection` = roulette or tournament) are fixed. Confirmed bugs left: fitness is `(score × sd)^4`, and the turning-SD penalty makes most
-  shoaks' fitness about zero.
+- Phase 1 learning fixes: crossover and `Brain.clone` (task 1), selection (task 2, `params.selection` =
+  roulette or tournament), CNN NaN/init (task 4) and fitness (task 3: score × spinning factor, tanh turn,
+  hunger as a dense input). Mean shoak score now rises over 50 cohorts on 5 seeds.
+- Populations refill as they die and rarely go extinct, so `world.history` records **cohorts** (every
+  `size` deaths) rather than extinctions; `generation` in history and reports is the cohort number.
+  50 cohorts take about 70000 ticks (~10 min per seed).
 - Performance: one shoak brain forward pass is about 0.7 ms, so a frame with 30 brains is about 30 ms
   (`yarn bench`). Nested `data[d][h][w]` arrays in `Volume` are the main suspect.
 - The browser page loads p5 0.9, amCharts 4 and Bootstrap 4 from CDNs. Sandboxed environments often
