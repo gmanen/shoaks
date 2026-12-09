@@ -10,7 +10,7 @@ import SoftmaxLayer from '../src/cnn/SoftmaxLayer.js'
 import RegressionLayer from '../src/cnn/RegressionLayer.js'
 import NeuralNetwork from '../src/cnn/NeuralNetwork.js'
 import Volume from '../src/cnn/Volume.js'
-import {sigmoid} from '../src/cnn/utils.js'
+import {sigmoid, flatten} from '../src/cnn/utils.js'
 
 const normalize = (value) => {
     if (ArrayBuffer.isView(value) && !(value instanceof DataView)) {
@@ -626,5 +626,131 @@ describe('Volume', function () {
                 }
             }
         }
+    })
+})
+
+/*
+ * Audit (roadmap task 4): every layer against outputs worked out by hand, plus the shape checks whose absence
+ * let a wrong-sized input turn into NaN and then, through ReLU, into a constant brain output.
+ */
+describe('Layer audit: hand-computed outputs', function () {
+    it('Conv1D, stride 2, no padding, 2 input channels', function () {
+        // Input channels: a = [1, 2, 3, 4, 5], b = [0, 1, 0, -1, 0]
+        // Kernel: on a [1, 0, -1], on b [2, 2, 2], bias 0.5
+        // Windows start at 0 and 2: (5 - 3) / 2 + 1 = 2 outputs
+        //   start 0: (1 - 3) + 2 * (0 + 1 + 0) + 0.5 = -2 + 2 + 0.5 = 0.5
+        //   start 2: (3 - 5) + 2 * (0 - 1 + 0) + 0.5 = -2 - 2 + 0.5 = -3.5
+        const layer = new Convolution1DLayer({
+            nbKernels: 1, kernelSize: 3, stride: 2, inputShape: [5, 1, 2],
+            weights: [new Volume([[1, 0, -1], [2, 2, 2]])],
+            biases: new Volume([0.5])
+        })
+
+        assertDeepEqual(layer.getOutputShape(), [2, 1, 1])
+        assertDeepEqual(layer.feedForward(new Volume([[1, 2, 3, 4, 5], [0, 1, 0, -1, 0]])).data[0][0], [0.5, -3.5])
+    })
+
+    it('Conv1D refuses an input whose shape differs from its inputShape', function () {
+        const layer = new Convolution1DLayer({nbKernels: 1, kernelSize: 3, stride: 1, inputShape: [5, 1, 1]})
+
+        assert.throws(() => layer.feedForward(new Volume([1, 2, 3, 4, 5, 6])), /input shape/)
+    })
+
+    it('Conv1D clone keeps padding, so it computes the same outputs', function () {
+        const layer = new Convolution1DLayer({nbKernels: 2, kernelSize: 3, stride: 1, conserveShape: true, inputShape: [4, 1, 1]})
+        const input = new Volume([1, -2, 3, 0.5])
+        const expected = layer.feedForward(input).toArray()
+
+        assertDeepEqual(layer.clone().feedForward(input).toArray(), expected)
+    })
+
+    it('MaxPool1D, kernel 2, stride 1', function () {
+        // [1, 3, 2, 5] -> max(1, 3), max(3, 2), max(2, 5) = [3, 3, 5]
+        const layer = new MaxPool1DLayer({kernelSize: 2, stride: 1, inputShape: [4, 1, 1]})
+
+        assertDeepEqual(layer.feedForward(new Volume([1, 3, 2, 5])).data[0][0], [3, 3, 5])
+    })
+
+    it('Fully connected on a flat Float64Array input', function () {
+        // neuron 0: 1*1 + 2*0 + 3*(-1) + 0.5 = -1.5
+        // neuron 1: 1*0.5 + 2*0.5 + 3*0.5 - 1 = 2
+        const layer = new FullyConnectedLayer({
+            nbNeurons: 2, inputShape: [3, 1, 1],
+            weights: [new Volume([1, 0, -1]), new Volume([0.5, 0.5, 0.5])],
+            biases: new Volume([0.5, -1])
+        })
+
+        assertDeepEqual(layer.feedForward(Float64Array.from([1, 2, 3])).data[0][0], [-1.5, 2])
+    })
+
+    it('Fully connected refuses an input of the wrong size instead of producing NaN', function () {
+        const layer = new FullyConnectedLayer({nbNeurons: 2, inputShape: [3, 1, 1]})
+
+        assert.throws(() => layer.feedForward(Float64Array.from([1, 2])), /expects 3 inputs, got 2/)
+        assert.throws(() => layer.feedForward(new Volume([1, 2, 3, 4])), /expects 3 inputs, got 4/)
+    })
+
+    it('Relu, Sigmoid and Tanh at known points', function () {
+        const input = new Volume([-1, 0, 2])
+
+        assertDeepEqual(new ReluLayer({inputShape: [3, 1, 1]}).feedForward(input).data[0][0], [0, 0, 2])
+        // sigmoid(0) = 1/2, sigmoid(-x) = 1 - sigmoid(x)
+        const sig = new SigmoidLayer({inputShape: [3, 1, 1]}).feedForward(input).data[0][0]
+        assert.equal(sig[1], 0.5)
+        assert.ok(Math.abs(sig[0] + 1 / (1 + Math.exp(-1)) - 1) < 1e-12)
+        // tanh(0) = 0, tanh is odd
+        const th = new TanhLayer({inputShape: [3, 1, 1]}).feedForward(new Volume([-2, 0, 2])).data[0][0]
+        assertDeepEqual([th[1], th[0] + th[2]], [0, 0])
+        assert.ok(Math.abs(th[2] - 0.9640275800758169) < 1e-12)
+    })
+
+    it('Softmax of equal inputs is uniform, and ignores a constant shift', function () {
+        const layer = new SoftmaxLayer({inputShape: [4, 1, 1]})
+
+        assertDeepEqual(layer.feedForward(new Volume([7, 7, 7, 7])).data[0][0], [0.25, 0.25, 0.25, 0.25])
+        // softmax([0, ln 3]) = [1/4, 3/4], and adding 1000 to both changes nothing (the max is subtracted first)
+        const two = new SoftmaxLayer({inputShape: [2, 1, 1]})
+        assertRoundedEqual(two.feedForward(new Volume([1000, 1000 + Math.log(3)])).data[0][0], [0.25, 0.75], 12)
+    })
+
+    it('a whole conv -> relu -> fc network, by hand', function () {
+        // conv (1 kernel [1, -1], bias 0, stride 1) on [3, 1, 4]: [3 - 1, 1 - 4] = [2, -3]
+        // relu: [2, 0]
+        // fc (weights [0.5, 10], bias 1): 0.5 * 2 + 10 * 0 + 1 = 2
+        const nn = new NeuralNetwork()
+
+        nn.addLayer('conv1d', {inputShape: [3, 1, 1], nbKernels: 1, kernelSize: 2, stride: 1,
+            weights: [new Volume([1, -1])], biases: new Volume([0])})
+        nn.addLayer('relu')
+        nn.addLayer('fc', {nbNeurons: 1, weights: [new Volume([0.5, 10])], biases: new Volume([1])})
+
+        assertDeepEqual(nn.predict(new Volume([3, 1, 4])).data[0][0], [2])
+    })
+})
+
+describe('Layer audit: init scale', function () {
+    it('random weights have mean 0 and standard deviation 1/sqrt(fan-in)', function () {
+        // fan-in 50 -> sd = 1/sqrt(50) ~ 0.141. Keeps the variance of a weighted sum about equal to the variance
+        // of one input (LeCun init), so activations neither blow up nor vanish layer after layer.
+        const fanIn = 50
+        const values = []
+
+        for (let i = 0; i < 200; i++) {
+            values.push(...new Volume(fanIn).data[0][0])
+        }
+
+        const mean = values.reduce((s, v) => s + v, 0) / values.length
+        const sd = Math.sqrt(values.reduce((s, v) => s + (v - mean) ** 2, 0) / values.length)
+
+        assert.ok(Math.abs(mean) < 0.01, 'mean ' + mean)
+        assert.ok(Math.abs(sd - 1 / Math.sqrt(fanIn)) < 0.005, 'sd ' + sd)
+    })
+})
+
+describe('flatten', function () {
+    it('copies a Float64Array element by element', function () {
+        const out = new Float64Array(3)
+
+        assertDeepEqual(flatten(Float64Array.from([1, 2, 3]), out), [1, 2, 3])
     })
 })

@@ -31,12 +31,19 @@ export default class Brain {
 
     evaluate(inputArray, additionalInputs = []) {
         const extras = Array.isArray(additionalInputs) ? additionalInputs : [additionalInputs]
+
+        if (extras.length > this.additionalInputs) {
+            throw new Error('Brain expects ' + this.additionalInputs + ' additional inputs, got ' + extras.length)
+        }
+
         const convInput = inputArray instanceof Volume ? inputArray : new Volume(inputArray)
         if (this.flattenBuffer.length !== this.flattenedConvSize) {
             this.flattenBuffer = new Float64Array(this.flattenedConvSize)
         }
 
-        const denseInputSize = this.flattenedConvSize + extras.length
+        // The dense net was built for every declared extra. A missing one reads as 0 (the slot is kept, not
+        // dropped): shrinking the input used to feed the dense layer NaN.
+        const denseInputSize = this.flattenedConvSize + this.additionalInputs
 
         if (!this.denseInput || this.denseInput.length !== denseInputSize) {
             this.denseInput = new Float64Array(denseInputSize)
@@ -45,8 +52,8 @@ export default class Brain {
         flatten(this.convNet.predict(convInput), this.flattenBuffer)
         this.denseInput.set(this.flattenBuffer)
 
-        for (let i = 0; i < extras.length; i++) {
-            this.denseInput[this.flattenedConvSize + i] = extras[i]
+        for (let i = 0; i < this.additionalInputs; i++) {
+            this.denseInput[this.flattenedConvSize + i] = i < extras.length ? extras[i] : 0
         }
 
         return flatten(this.denseNet.predict(this.denseInput))
@@ -143,6 +150,18 @@ export default class Brain {
         this.mutateVolume(layer.biases, rate)
     }
 
+    /**
+     * Fresh random genes for one layer.
+     *
+     * Weights: Volume draws them from N(0, 1/fanIn) (LeCun). Every layer here feeds a ReLU except the last one,
+     * and a ReLU zeroes about half its inputs, which halves the variance of the next weighted sum. Multiplying
+     * by sqrt(2) (He init, variance 2/fanIn) makes up for it, so the signal from the eyes keeps its scale
+     * through the three conv layers instead of shrinking by about 1/sqrt(2) at each.
+     *
+     * Biases start at 0. Random biases drawn like weights (sd 1/sqrt(nbNeurons), about 0.7 for the 2 output
+     * neurons) set a large constant turn that dwarfed anything the shoak saw, so a fresh shoak circled.
+     * With zero biases a blind shoak goes straight; evolution can still grow biases through mutation.
+     */
     randomizeLayerWeights(layer) {
         if (!layer.weights || !layer.biases) {
             return
@@ -151,11 +170,20 @@ export default class Brain {
         const weightVolumes = Array.isArray(layer.weights) ? layer.weights : [layer.weights]
 
         for (let weightIndex = 0; weightIndex < weightVolumes.length; weightIndex++) {
-            const volume = weightVolumes[weightIndex]
-            layer.weights[weightIndex] = new Volume(volume.width, volume.height, volume.depth)
+            const volume = new Volume(weightVolumes[weightIndex].width, weightVolumes[weightIndex].height, weightVolumes[weightIndex].depth)
+
+            for (const plane of volume.data) {
+                for (const row of plane) {
+                    for (let w = 0; w < row.length; w++) {
+                        row[w] *= Math.SQRT2
+                    }
+                }
+            }
+
+            layer.weights[weightIndex] = volume
         }
 
-        layer.biases = new Volume(layer.biases.width, layer.biases.height, layer.biases.depth)
+        layer.biases = new Volume(layer.biases.width, layer.biases.height, layer.biases.depth, 0.0)
     }
 
     mutateVolume(volume, rate) {
