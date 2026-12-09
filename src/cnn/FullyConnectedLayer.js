@@ -82,7 +82,17 @@ export default class FullyConnectedLayer extends Layer {
     }
 
     getFlattenedInput() {
-        if (this.input instanceof Float64Array && this.input.length === this.inputSize) {
+        // A wrong-sized input must fail loudly. It used to be silently flattened into NaN, and the ReLU after
+        // this layer turns NaN into 0, so the network quietly output only its last biases.
+        const size = this.input instanceof Volume
+            ? this.input.width * this.input.height * this.input.depth
+            : this.input.length
+
+        if (size !== this.inputSize) {
+            throw new Error('Fully connected layer expects ' + this.inputSize + ' inputs, got ' + size)
+        }
+
+        if (this.input instanceof Float64Array) {
             return this.input
         }
 
