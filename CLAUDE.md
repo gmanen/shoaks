@@ -1,0 +1,111 @@
+# Shoaks
+
+A browser ecosystem where predators ("shoaks") hunt prey ("foishes"). Each agent sees through raycast
+vision, decides with a hand-written neural network (1D CNN + dense layers), and populations evolve with a
+genetic algorithm. The roadmap (ROADMAP.md) goes: fix learning, make it fast enough for hundreds of brains,
+add backpropagation, then reinforcement learning.
+
+## The one rule that matters most
+
+**Everything is written from scratch, to learn.** No ML, linear-algebra, physics or RL libraries
+(no TensorFlow, brain.js, ml5, numjs, gl-matrix, etc.). Dev tooling (ESLint, Vite, TypeScript for
+JSDoc checking) is fine. If a task seems to need a library, stop and ask in the PR instead.
+
+Code should stay readable for someone learning: comments explain the maths and the reasoning (why this
+init scale, what this gradient is, why this selection scheme), not the syntax.
+
+## Commands
+
+| Command | What it does |
+| --- | --- |
+| `yarn verify` | lint + typecheck + test + build. **Must pass before you call anything done.** |
+| `yarn lint` | ESLint (flat config in `eslint.config.js`) |
+| `yarn typecheck` | `tsc` over files that start with `// @ts-check` (JSDoc types, no TypeScript) |
+| `yarn test` | Node test runner, every `test/**/*.test.js` |
+| `yarn sim --seed 42 --ticks 20000` | Headless seeded run, prints a JSON summary per seed |
+| `yarn sim --seeds 1,2,3 --ticks 5000 --out runs/x.json` | Several seeds, full per-generation stats to a file |
+| `yarn sim --param frenzySize=100 --param foishBrains=true` | Override any param from `src/sim/params.js` |
+| `yarn sim --ticks 1500 --check` | Smoke test used in CI: fails on exceptions or non-finite weights |
+| `yarn bench` | Benchmarks, compared against `bench/baseline.json` (`--save` to update, `--filter` to select) |
+| `yarn dev` | Vite dev server for the browser app |
+
+Note: `yarn check` is a built-in Yarn 1 command, which is why ours is called `verify`.
+
+## Architecture
+
+```
+src/
+  core/        random.js (seeded RNG), vec2.js (2D vectors), math.js (map/constrain/dist/radians)
+  sim/         world.js (all state + step()), params.js (every tunable + defaults)
+  motile/      motile.js (physics: steer, bounce, update), sighted.js (raycast vision),
+               shoak.js, foish.js (agent factories), brain.js (CNN wrapper + GA operators)
+  cnn/         hand-written layers: Conv1D, MaxPool1D, FC, ReLU, Sigmoid, Tanh, Softmax, Regression; Volume
+  evolution/   population.js (selection, reproduction, generations), graveyard.js
+  quadtree/    spatial index + Circle/Line/Rectangle shapes and ray intersection
+  render/      draw.js: p5 drawing, reads the world and never changes it
+  sketch.js    browser entry: UI controls, p5 canvases, amCharts stats chart
+scripts/       sim.js (headless runner), bench.js (benchmarks)
+test/          *.test.js, run by `node --test`
+```
+
+One `World.step()` (src/sim/world.js) is one frame:
+
+1. If a population is extinct, record its generation stats (`world.history`) and breed the next
+   generation from the graveyard.
+2. Living populations may reproduce to refill empty slots.
+3. Each shoak eats foishes it touches, bounces off walls, and `think()`s: `see()` casts rays through the
+   quadtree, the brain maps distances (+ hunger) to speed and turn, and it steers.
+4. Each foish flocks (align, cohesion, separation) and, if `params.foishBrains`, thinks.
+5. Hunger removes starved shoaks; everyone ages; positions update and the quadtree is moved.
+
+Agents are plain objects built by factory functions (`Shoak(world, id, brain, color)`) and mixins
+(`motileBehaviors`, `canSee`). They reach shared state through `self.world`.
+
+## Conventions
+
+- **Determinism.** Every random draw goes through `src/core/random.js` (`random`, `randomGaussian`).
+  `Math.random` is a lint error outside that file. `new World(params, {seed})` reseeds, so the same
+  seed + params + code gives bit-identical results; `test/world.test.js` checks it.
+- **Headless simulation.** Nothing under `src/` except `sketch.js` and `render/` may touch `window`,
+  `document`, `p5` or other browser globals (enforced by lint). Rendering reads state; debug visuals are
+  recorded on agents (`debugDraw`) only when `world.debug` is on.
+- **No globals.** Configuration is `world.params`; never add `window.*` or module-level mutable state
+  besides the RNG.
+- **Types.** Plain JS with JSDoc. New files start with `// @ts-check` and must pass `yarn typecheck`.
+  Add `// @ts-check` to an existing file when you substantially rewrite it.
+- **Style.** ES modules, 4-space indent, no semicolons, single quotes. Match the surrounding code.
+- **Tests.** Node's built-in `node:test` + `node:assert`. One `*.test.js` per area. A bug fix starts
+  with a test that fails without it.
+
+## How to work on a task
+
+1. Pick a task from ROADMAP.md (or the one you were given). One task per branch and PR.
+2. Read the code it touches and the relevant tests first.
+3. For a bug: write the failing test, then fix. For learning changes: get a seeded baseline first
+   (`yarn sim --seeds 1,2,3 --ticks 20000 --out runs/before.json`). For performance: `yarn bench` first.
+4. Make the change. Keep diffs focused; no drive-by reformatting.
+5. Run `yarn verify`. Then, as relevant, `yarn sim` / `yarn bench` again to compare.
+6. Tick the task in ROADMAP.md in the same PR.
+
+### What a PR description must contain
+
+- Which roadmap task, and what changed and why, in a few sentences.
+- The tail of `yarn verify` output (it must pass).
+- **Learning claims:** before/after `yarn sim` summaries on at least 3 seeds, same ticks and params.
+- **Performance claims:** before/after `yarn bench` lines from the same machine. A regression over
+  10% needs a stated reason.
+- Never "Testing: not run".
+
+The owner reviews and merges. Do not merge, force-push shared branches, or delete branches.
+
+## Known state (December 2026)
+
+- Learning is broken; see ROADMAP.md phase 1. Confirmed bugs: `Brain.crossover` writes the second
+  parent's genes into the first parent instead of the child and shares weight Volumes; roulette
+  selection in `Population.select` starts its cumulative offset at a raw (unnormalised) fitness, so it
+  almost always picks individual 0; fitness is `(score × sd)^4`, and the turning-SD penalty makes most
+  shoaks' fitness about zero.
+- Performance: one shoak brain forward pass is about 0.7 ms, so a frame with 30 brains is about 30 ms
+  (`yarn bench`). Nested `data[d][h][w]` arrays in `Volume` are the main suspect.
+- The browser page loads p5 0.9, amCharts 4 and Bootstrap 4 from CDNs. Sandboxed environments often
+  can't reach them; the headless runner is the reliable way to verify behaviour.

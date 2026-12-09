@@ -1,12 +1,4 @@
 import { defineConfig } from 'vite'
 
-export default defineConfig({
-  build: {
-    rollupOptions: {
-      input: 'src/sketch.js',
-    },
-  },
-  optimizeDeps: {
-    entries: ['src/sketch.js'],
-  },
-})
+// index.html is the entry point; it loads src/sketch.js as a module
+export default defineConfig({})

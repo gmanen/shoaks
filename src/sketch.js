@@ -1,34 +1,36 @@
-import Shoak from './motile/shoak.js'
-import Foish from './motile/foish.js'
-import Population from './evolution/population.js'
-import {Point, Quadtree} from './quadtree/quadtree.js'
-import {padding, topDownWidth, topDownHeight, povWidth, povHeight} from './config.js'
-import environment from './environment.js'
+/* global p5, am4core, am4charts */
+/**
+ * Browser entry point: UI controls, p5 canvases and the stats chart.
+ * The simulation itself lives in src/sim/world.js and knows nothing about the browser.
+ */
+import World from './sim/world.js'
+import {defaultParams} from './sim/params.js'
+import {map} from './core/math.js'
+import {drawShoak, drawFoish, drawDebug, drawQuadtree, drawHighlight} from './render/draw.js'
 
-// Customizable parameters
-window.displayPov = getParameter('displayPov', true)
-window.displayStats = getParameter('displayStats', false)
-window.frenzySize = getParameter('frenzySize', 30)
-window.schoolSize = getParameter('schoolSize', 5)
-window.shoakMutationRate = getParameter('shoakMutationRate', 10)
-window.foishMutationRate = getParameter('foishMutationRate', 10)
-window.shoakReproductionRate = getParameter('shoakReproductionRate', 0.1)
-window.foishReproductionRate = getParameter('foishReproductionRate', 0.1)
-window.shoakHungerRate = getParameter('shoakHungerRate', 0.08)
-window.shoakNNComplexity = getParameter('shoakNNComplexity', 1)
-window.foishNNComplexity = getParameter('foishNNComplexity', 1)
-window.shoakNNSize = getParameter('shoakNNSize', 12)
-window.foishNNSize = getParameter('foishNNSize', 12)
-window.shoakSightRadius = getParameter('shoakSightRadius', 300)
-window.foishSightRadius = getParameter('foishSightRadius', 200)
-window.shoakFov = getParameter('shoakFov', 90)
-window.foishFov = getParameter('foishFov', 300)
-window.shoakResolution = getParameter('shoakResolution', 1)
-window.foishResolution = getParameter('foishResolution', 1)
-window.shoakNNHistorySize = getParameter('shoakNNHistorySize', 400)
-window.debug = getParameter('debug')
+const povWidth = 500
+const povHeight = 400
+const {width: topDownWidth, height: topDownHeight} = defaultParams
 
-const p = new p5(sketch => {
+// User settings, persisted in sessionStorage so they survive the reload a slider change triggers
+const settings = {
+    displayPov: getParameter('displayPov', true),
+    displayStats: getParameter('displayStats', false),
+}
+
+for (const name of Object.keys(defaultParams)) {
+    settings[name] = getParameter(name, defaultParams[name])
+}
+
+let debug = getParameter('debug', false)
+
+/** Seed from the URL (?seed=42) to replay a run, otherwise a random one shown on screen */
+const seedParameter = new URLSearchParams(window.location.search).get('seed')
+
+/** @type {World} */
+let world
+
+new p5(sketch => {
     sketch.setup = function () {
         const canvas = sketch.createCanvas(topDownWidth, topDownHeight)
         canvas.parent('top-down-sketch')
@@ -39,110 +41,44 @@ const p = new p5(sketch => {
     sketch.draw = function () {
         sketch.background(175)
 
-        if (environment.frenzy.isExtinct()) {
-            for (const shoak of environment.frenzy.nextGeneration()) {
-                environment.insert(shoak, 'shoak')
-            }
-        }
-
-        if (environment.school.isExtinct()) {
-            for (const foish of environment.school.nextGeneration()) {
-                environment.insert(foish, 'foish')
-            }
-        }
-
-        for (const shoak of environment.frenzy.reproduce()) {
-            environment.insert(shoak, 'shoak')
-        }
-
-        for (const foish of environment.school.reproduce()) {
-            environment.insert(foish, 'foish')
-        }
-
-        const trackedShoakId = environment.frenzy.aliveBest ? environment.frenzy.aliveBest.id : null
-
-        for (const shoak of environment.frenzy.population()) {
-            for (const foish of shoak.eat()) {
-                environment.school.remove(foish)
-                environment.qtree.remove(foish.id)
-            }
-
-            shoak.bounce(padding, topDownWidth - padding, padding, topDownHeight - padding)
-            shoak.think(sketch, shoak.id === trackedShoakId)
-        }
-
-        for (const foish of environment.school.population()) {
-            foish.school()
-            foish.bounce(padding, topDownWidth - padding, padding, topDownHeight - padding)
-            //foish.think(sketch)
-        }
-
-        // Done on the population instead of on every individual because it handles dying individuals and storing their data for later selection
-        for (const shoak of environment.frenzy.hunger()) {
-            environment.frenzy.remove(shoak)
-            environment.qtree.remove(shoak.id)
-        }
-
-        environment.frenzy.age()
-        environment.school.hunger()
-        environment.school.age()
-
-        for (const shoak of environment.frenzy.population()) {
-            shoak.update()
-            environment.qtree.move(shoak.id, shoak.position.x, shoak.position.y, shoak.shape, {
-                mass: shoak.mass,
-                position: shoak.position.copy(),
-                velocity: shoak.velocity.copy()
-            })
-        }
-
-        for (const foish of environment.school.population()) {
-            foish.update()
-            environment.qtree.move(foish.id, foish.position.x, foish.position.y, foish.shape, {
-                mass: foish.mass,
-                position: foish.position.copy(),
-                velocity: foish.velocity.copy()
-            })
-        }
+        world.step()
 
         sketch.strokeWeight(1)
         sketch.stroke(255)
         sketch.fill(255)
-        sketch.text('Generation: ' + environment.frenzy.generation, 5, topDownHeight - 5)
-        sketch.text('Alive: ' + environment.frenzy.population().length, 5, topDownHeight - 20)
-        sketch.text('Current best: ' + (environment.frenzy.aliveBest ? environment.frenzy.aliveBest.score : 0).toFixed(2), 5, topDownHeight - 35)
-        sketch.text('All time best: ' + environment.frenzy.allTimeBest.toFixed(2), 5, topDownHeight - 50)
-        sketch.text('Frame rate: ' + Math.round(p.frameRate()), 5, topDownHeight - 65)
+        sketch.text('Generation: ' + world.frenzy.generation, 5, topDownHeight - 5)
+        sketch.text('Alive: ' + world.frenzy.population().length, 5, topDownHeight - 20)
+        sketch.text('Current best: ' + (world.frenzy.aliveBest ? world.frenzy.aliveBest.score : 0).toFixed(2), 5, topDownHeight - 35)
+        sketch.text('All time best: ' + world.frenzy.allTimeBest.toFixed(2), 5, topDownHeight - 50)
+        sketch.text('Frame rate: ' + Math.round(sketch.frameRate()), 5, topDownHeight - 65)
+        sketch.text('Seed: ' + world.seed, 5, topDownHeight - 80)
 
         // Drawing the top down scene
-        for (const shoak of environment.frenzy.population()) {
-            shoak.show(sketch)
+        for (const shoak of world.frenzy.population()) {
+            drawShoak(sketch, shoak, world)
         }
 
-        for (const foish of environment.school.population()) {
-            foish.show(sketch)
+        for (const foish of world.school.population()) {
+            drawFoish(sketch, foish)
         }
 
         if (debug) {
-            environment.qtree.show(sketch)
+            drawQuadtree(sketch, world.qtree)
+
+            for (const shoak of world.frenzy.population()) {
+                drawDebug(sketch, shoak)
+            }
         }
 
-        if (environment.frenzy.aliveBest) {
-            p.stroke(255)
-            p.strokeWeight(2)
-            p.noFill()
-            p.circle(environment.frenzy.aliveBest.position.x, environment.frenzy.aliveBest.position.y, environment.frenzy.aliveBest.radius * 2 + 1)
+        if (world.frenzy.aliveBest) {
+            drawHighlight(sketch, world.frenzy.aliveBest)
         }
 
-        if (environment.school.aliveBest) {
-            p.stroke(255)
-            p.strokeWeight(2)
-            p.noFill()
-            p.circle(environment.school.aliveBest.position.x, environment.school.aliveBest.position.y, environment.school.aliveBest.radius * 2 + 1)
+        if (world.school.aliveBest) {
+            drawHighlight(sketch, world.school.aliveBest)
         }
     }
 })
-window.p = p
 
 for (const container of ['shoak-pov-sketch', 'foish-pov-sketch']) {
     new p5(sketch => {
@@ -153,15 +89,17 @@ for (const container of ['shoak-pov-sketch', 'foish-pov-sketch']) {
         sketch.draw = function () {
             sketch.background(175)
 
+            if (!world) return
+
             let best = null
 
             if ('shoak' === sketch.canvas.parentElement.id.substr(0, 'shoak'.length)) {
-                best = environment.frenzy.aliveBest
+                best = world.frenzy.aliveBest
             } else if ('foish' === sketch.canvas.parentElement.id.substr(0, 'foish'.length)) {
-                best = environment.school.aliveBest
+                best = world.school.aliveBest
             }
 
-            if (best && window.displayPov) {
+            if (best && settings.displayPov) {
                 const maxDist = best.sightRadius
                 const w = povWidth / best.sight.length
                 const maxDistSquared = maxDist * maxDist
@@ -171,8 +109,8 @@ for (const container of ['shoak-pov-sketch', 'foish-pov-sketch']) {
 
                     if (distance >= 0) {
                         const distanceSquared = distance * distance
-                        const light = Math.floor(sketch.map(distanceSquared, 0, maxDistSquared, 80, 20, true))
-                        const h = sketch.map(distance, 0, maxDist, povHeight, 0, true)
+                        const light = Math.floor(map(distanceSquared, 0, maxDistSquared, 80, 20, true))
+                        const h = map(distance, 0, maxDist, povHeight, 0, true)
 
                         sketch.noStroke()
                         sketch.fill(sketch.color('hsb(' + pointColor + ', 100%, ' + light + '%)'))
@@ -187,55 +125,31 @@ for (const container of ['shoak-pov-sketch', 'foish-pov-sketch']) {
 }
 
 function init() {
-    const frenzySize = debug ? 1 : parseInt(window.frenzySize)
-    const schoolSize = debug ? 5 : frenzySize * parseInt(window.schoolSize)
+    const params = {}
 
-    environment.qtree = new Quadtree(topDownWidth / 2, topDownHeight / 2, topDownWidth / 2, topDownHeight / 2, (frenzySize + schoolSize) / 10)
-
-    environment.frenzy = new Population(
-        frenzySize,
-        parseFloat(window.shoakReproductionRate) / 100,
-        parseFloat(window.shoakMutationRate) / 100,
-        (id) => Shoak(id)
-    )
-
-    for (const shoak of environment.frenzy.populate()) {
-        environment.qtree.insert(new Point(shoak.id, 'shoak', shoak.position.x, shoak.position.y, shoak.shape, {
-            color: shoak.color,
-            mass: shoak.mass,
-            position: shoak.position.copy(),
-            velocity: shoak.velocity.copy(),
-            subject: shoak
-        }))
+    for (const name of Object.keys(defaultParams)) {
+        params[name] = settings[name]
     }
 
-    environment.school = new Population(
-        schoolSize,
-        parseFloat(window.foishReproductionRate) / 100,
-        parseFloat(window.foishMutationRate) / 100,
-        (id) => Foish(id),
-        schoolSize
-    )
-
-    for (const foish of environment.school.populate()) {
-        environment.qtree.insert(new Point(foish.id, 'foish', foish.position.x, foish.position.y, foish.shape, {
-            color: foish.color,
-            mass: foish.mass,
-            position: foish.position.copy(),
-            velocity: foish.velocity.copy(),
-            subject: foish
-        }))
+    if (debug) {
+        // A tiny world, so rays and quadtree regions stay readable
+        params.frenzySize = 1
+        params.schoolSize = 5
     }
+
+    const seed = seedParameter !== null ? parseInt(seedParameter, 10) : Math.floor(Math.random() * 2147483647)
+
+    world = new World(params, {seed, debug})
 }
 
 function getParameter(name, defaultValue) {
     const value = window.sessionStorage.getItem(name)
 
-    return null === value ? defaultValue || null : JSON.parse(value)
+    return null === value ? defaultValue : JSON.parse(value)
 }
 
 function setParameter(name, value) {
-    window[name] = value
+    settings[name] = value
 
     return window.sessionStorage.setItem(name, JSON.stringify(value))
 }
@@ -260,12 +174,12 @@ let currentCharted = 'aliveBest'
 function refreshChart(toChart) {
     const chartTitle = document.getElementById('chart-title')
 
-    if ('aliveBest' === toChart && environment.frenzy.aliveBest) {
-        chart.data = environment.frenzy.aliveBest.neuralNetResults
+    if ('aliveBest' === toChart && world.frenzy.aliveBest) {
+        chart.data = world.frenzy.aliveBest.neuralNetResults
 
-        chartTitle.innerHTML = 'Best alive shoak (fitness: '+Math.pow(environment.frenzy.aliveBest.fitness(), 1/4).toFixed(2)+')'
+        chartTitle.innerHTML = 'Best alive shoak (fitness: '+Math.pow(world.frenzy.aliveBest.fitness(), 1/4).toFixed(2)+')'
     } else if ('aliveBest' !== toChart) {
-        const corpses = environment.frenzy.graveyard.corpses.sort((a, b) => b.fitness() - a.fitness())
+        const corpses = world.frenzy.graveyard.corpses.sort((a, b) => b.fitness() - a.fitness())
 
         if (corpses.length) {
             if (toChart >= corpses.length) {
@@ -301,10 +215,10 @@ function refreshChart(toChart) {
 
     document.getElementById('top-down-sketch').style.width = topDownWidth + 'px'
     const povContainer = document.getElementById('pov-container')
-    povContainer.style.display = window.displayPov && !debug ? 'flex' : 'none'
-    document.getElementById('display-pov').checked = window.displayPov
-    document.getElementById('chart-container').style.display = window.displayStats && !debug ? 'block' : 'none'
-    document.getElementById('display-stats').checked = window.displayStats
+    povContainer.style.display = settings.displayPov && !debug ? 'flex' : 'none'
+    document.getElementById('display-pov').checked = settings.displayPov
+    document.getElementById('chart-container').style.display = settings.displayStats && !debug ? 'block' : 'none'
+    document.getElementById('display-stats').checked = settings.displayStats
 
     for (const element of povContainer.children) {
         element.style.width = povWidth + 'px'
@@ -333,7 +247,7 @@ function refreshChart(toChart) {
         document.getElementById('display-pov').disabled = debug
         document.getElementById('display-stats').disabled = debug
 
-        document.getElementById('pov-container').style.display = debug || !window.displayPov ? 'none' : 'flex'
+        document.getElementById('pov-container').style.display = debug || !settings.displayPov ? 'none' : 'flex'
         document.getElementById('chart-container').style.display = debug ? 'block' : 'none'
 
         if (debug) {
@@ -344,7 +258,7 @@ function refreshChart(toChart) {
     })
 
     for (const slider of sliders) {
-        const currentValue = window[slider.variableName]
+        const currentValue = settings[slider.variableName]
 
         for (const element of document.getElementsByClassName(slider.sliderName + '-current')) {
             element.innerHTML = currentValue
@@ -367,7 +281,7 @@ function refreshChart(toChart) {
         event.preventDefault()
 
         if ('aliveBest' === currentCharted) {
-            currentCharted = environment.frenzy.graveyard.corpses.length - 1
+            currentCharted = world.frenzy.graveyard.corpses.length - 1
         } else {
             currentCharted--
 
@@ -387,7 +301,7 @@ function refreshChart(toChart) {
         } else {
             currentCharted++
 
-            if (currentCharted >= environment.frenzy.graveyard.corpses.length) {
+            if (currentCharted >= world.frenzy.graveyard.corpses.length) {
                 currentCharted = 'aliveBest'
             }
         }

@@ -3,7 +3,7 @@ version: "3.9"
 services:
   app:
     build: .
-    command: npm run dev -- --host 0.0.0.0 --port 5173
+    command: yarn dev --host 0.0.0.0 --port 5173
     ports:
       - "5173:5173"
     volumes:
@@ -13,12 +13,10 @@ services:
     tty: true
     environment:
       NODE_ENV: development
-      HTTP_PROXY: http://udp-proxy.fiducial.dom:8888/
-      HTTPS_PROXY: http://udp-proxy.fiducial.dom:8888/
 
   tests:
     build: .
-    command: npm test
+    command: yarn test
     profiles: ["tests"]
     volumes:
       - ./:/app

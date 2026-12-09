@@ -59,7 +59,7 @@ export default class Volume {
                     this.data[d].push(zeros(this.width))
                     this.gradients[d].push(zeros(this.width))
 
-                    if (!hasDefaultValue || defaultValue != 0) {
+                    if (!hasDefaultValue || defaultValue !== 0) {
                         for (let w = 0; w < this.width; w++) {
                             this.data[d][h][w] = hasDefaultValue ? defaultValue : randomGaussian(0, scale)
                         }

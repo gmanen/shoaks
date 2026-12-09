@@ -1,9 +1,10 @@
 import {motileBehaviors} from './motile.js'
 import {canSee} from './sighted.js'
 import Brain from './brain.js'
-import {topDownWidth, topDownHeight} from '../config.js'
 import {Circle} from '../quadtree/quadtree.js'
-import environment from '../environment.js'
+import Vec2 from '../core/vec2.js'
+import {random} from '../core/random.js'
+import {constrain, map, radians} from '../core/math.js'
 
 const generateCircle = self => {
     return new Circle(self.position.x, self.position.y, self.radius)
@@ -13,46 +14,51 @@ const getShoakRadius = self => {
     return 5 + self.mass
 }
 
-const Shoak = (id, brain, shoakColor) => {
+/**
+ * Predator. Steered by its brain from what it sees; scores by eating foishes.
+ * @param {import('../sim/world.js').default} world
+ * @param {number} id
+ * @param {Brain} [brain] inherited brain, a random one when omitted
+ * @param {number} [shoakColor] hue
+ */
+const Shoak = (world, id, brain, shoakColor) => {
     const baseSpeed = 4
     const baseMass = 15
-    const fov = parseInt(window.shoakFov)
-    const resolution = parseFloat(window.shoakResolution)
-    const neuralNetHistorySize = Math.max(1, parseInt(window.shoakNNHistorySize) || 400)
+    const {params} = world
+    const fov = params.shoakFov
+    const resolution = params.shoakResolution
+    const neuralNetHistorySize = Math.max(1, Math.floor(params.shoakNNHistorySize) || 400)
 
     if (!brain) {
-        const layers = []
-
-        for (let i = 0; i < parseInt(window.shoakNNComplexity); i++) {
-            layers.push(parseInt(window.shoakNNSize))
-        }
-
         brain = new Brain(fov * resolution + 1, 1, 2)
         brain.randomize()
     }
 
-    const velocity = p5.Vector.random2D()
+    const velocity = Vec2.random2D()
     velocity.setMag(baseSpeed)
 
     const self = {
         id: 'shoak-' + id,
+        world,
         baseSpeed,
         minSpeed: 1,
         maxSpeed: 8,
         maxForce: 0.2,
         mass: baseMass,
-        position: p.createVector(p.random(topDownWidth), p.random(topDownHeight)),
+        position: new Vec2(random(params.width), random(params.height)),
         velocity: velocity,
-        acceleration: p.createVector(),
+        acceleration: new Vec2(),
         fov,
         resolution, // Increment step size for the rays simulating the shark's vision
-        sightRadius: parseInt(window.shoakSightRadius),
+        sightRadius: params.shoakSightRadius,
         maxMass: 30,
         brain,
         currentAge: 0,
         score: 0, // Useful mass eaten by the shark
-        color: shoakColor || (360 + Math.floor(p.random(-30, 31))) % 360,
+        color: shoakColor || (360 + Math.floor(random(-30, 31))) % 360,
         sight: [], // Current sight is stored to be displayed
+        /** Rays and steering of the last think(), only recorded when world.debug is on */
+        debugDraw: null,
         generateShape: generateCircle,
         angles: [],
         angleSD: 0,
@@ -75,21 +81,13 @@ const Shoak = (id, brain, shoakColor) => {
     }
 
     const shoakBehaviors = self => ({
-        think: (sketch, shouldLogOutputs = false) => {
-            const sight = self.see(environment.qtree, ['foish'], self.sight, sketch)
-
-            if (debug) {
-                const velocity = p5.Vector.fromAngle(self.velocity.heading(), 100)
-                sketch.stroke(0, 0, 255)
-                sketch.strokeWeight(2)
-                sketch.line(self.position.x, self.position.y, self.position.x + velocity.x, self.position.y + velocity.y)
-            }
-
-            const halfFov = p.radians(self.fov / 2)
+        think: (shouldLogOutputs = false) => {
+            const sight = self.see(world.qtree, ['foish'], self.sight)
+            const halfFov = radians(self.fov / 2)
             const result = self.brain.evaluate(sight.concat([1 - self.mass / self.maxMass]))
 
             const mag = self.baseSpeed + result[0]
-            const direction = p.constrain(result[1], -halfFov, halfFov)
+            const direction = constrain(result[1], -halfFov, halfFov)
 
             if (shouldLogOutputs) {
                 logNeuralNetResult(result[0], result[1])
@@ -106,21 +104,19 @@ const Shoak = (id, brain, shoakColor) => {
                 self.angleSD = Math.sqrt(self.angles.reduce((sum, value) => {return sum + (value - mean) * (value - mean)}, 0) / (self.angles.length - 1))
             }
 
-            const computed = p5.Vector.fromAngle(self.velocity.heading(), mag)
+            const computed = Vec2.fromAngle(self.velocity.heading(), mag)
             computed.rotate(direction)
             self.steer(computed, Infinity)
 
-            if (debug) {
-                computed.setMag(100)
-                sketch.stroke(255, 0, 0)
-                sketch.strokeWeight(2)
-                sketch.line(self.position.x, self.position.y, self.position.x + computed.x, self.position.y + computed.y)
+            if (world.debug && self.debugDraw) {
+                self.debugDraw.heading = self.velocity.heading()
+                self.debugDraw.desiredHeading = computed.heading()
             }
         },
 
         eat: () => {
             const eaten = []
-            const points = environment.qtree.query(new Circle(self.position.x, self.position.y, self.radius + 10), {types: ['foish']})
+            const points = world.qtree.query(new Circle(self.position.x, self.position.y, self.radius + 10), {types: ['foish']})
 
             for (const point of points) {
                 const massGain = Math.min(point.data.mass, self.maxMass - self.mass)
@@ -131,8 +127,8 @@ const Shoak = (id, brain, shoakColor) => {
                 eaten.push(point.data.subject)
             }
 
-            if (self.score > environment.frenzy.allTimeBest) {
-                environment.frenzy.allTimeBest = self.score
+            if (self.score > world.frenzy.allTimeBest) {
+                world.frenzy.allTimeBest = self.score
             }
 
             return eaten
@@ -143,10 +139,10 @@ const Shoak = (id, brain, shoakColor) => {
         },
 
         hunger: () => {
-            self.mass -= parseFloat(window.shoakHungerRate)
+            self.mass -= params.shoakHungerRate
 
             // After 100 cycles of life, if the output of the Neural Net is constant and the shark keeps turning in a circle or just goes straight, accelerate it's death
-            if (self.currentAge > 150 && self.angleSD < p.PI / 36) {
+            if (self.currentAge > 150 && self.angleSD < Math.PI / 36) {
                 self.mass -= 1
             }
 
@@ -156,6 +152,7 @@ const Shoak = (id, brain, shoakColor) => {
 
         reproduce: (id, parent) => {
             return Shoak(
+                world,
                 id,
                 self.brain.crossover(parent.brain)
                 //Math.abs(self.color - parent.color) > 60 ? Math.floor((self.color + parent.color + 360) / 2) % 360 : Math.floor((self.color + parent.color) / 2)
@@ -163,7 +160,7 @@ const Shoak = (id, brain, shoakColor) => {
         },
 
         cloneSelf: (id) => {
-            return Shoak(id, self.brain.clone(), self.color)
+            return Shoak(world, id, self.brain.clone(), self.color)
         },
 
         mutate: (mutationRate) => {
@@ -172,18 +169,9 @@ const Shoak = (id, brain, shoakColor) => {
 
         fitness: () => {
             // If the standard deviation of the rotation decisions of the Neural Net is below a certain value, reduce drastically the shark fitness to reduce its chances to be selected for reproduction
-            const sd = p.map(self.angleSD, 0, p.PI / 36, 0, 1, true)
+            const sd = map(self.angleSD, 0, Math.PI / 36, 0, 1, true)
 
             return Math.pow(self.score * sd, 4)
-        },
-
-        show: (sketch) => {
-            const opacity = p.map(null === environment.frenzy.aliveBest || 0 === environment.frenzy.aliveBest.score ? 1 : self.score / environment.frenzy.aliveBest.score, 0, 1, 50, 255, true)
-            const shoakColor = p.color('hsba(' + self.color + ', 100%, 80%, ' + opacity + ')')
-
-            sketch.stroke(shoakColor)
-            sketch.fill(shoakColor)
-            sketch.circle(Math.floor(self.position.x), Math.floor(self.position.y), self.radius * 2)
         }
     })
 

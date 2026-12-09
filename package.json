@@ -1,25 +1,33 @@
 {
   "name": "shoaks",
   "version": "1.0.0",
-  "description": "AI-driven predators and preys ",
-  "main": "index.js",
+  "description": "Predators and prey with hand-written neural network brains, evolved by a genetic algorithm",
+  "main": "src/sim/world.js",
   "type": "module",
   "repository": "git@github.com:gmanen/shoaks.git",
   "author": "Guillaume MANEN <guillaume.manen@gmail.com>",
   "license": "MIT",
   "private": false,
   "devDependencies": {
-    "benchmark": "^2.1.4",
+    "@eslint/js": "^9",
+    "@types/node": "^20",
     "eslint": "^9.0.0",
+    "globals": "^17.15.0",
+    "typescript": "^5",
     "vite": "^5.0.0"
   },
   "scripts": {
-    "test": "node --test \"test/test.js\"",
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "lint": "eslint \"src/**/*.{js,jsx}\" \"test/**/*.js\"",
-    "benchmark:shoaks": "node ./src/bm_shoaks.js",
-    "benchmark:layers": "node ./src/bm_layers.js"
+    "lint": "eslint .",
+    "typecheck": "tsc -p jsconfig.json",
+    "test": "node --test",
+    "verify": "yarn lint && yarn typecheck && yarn test && yarn build",
+    "sim": "node scripts/sim.js",
+    "bench": "node scripts/bench.js"
+  },
+  "engines": {
+    "node": ">=20"
   }
 }

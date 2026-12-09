@@ -1,8 +1,9 @@
-import {topDownWidth, topDownHeight} from '../config.js'
+import Vec2 from '../core/vec2.js'
+import {constrain} from '../core/math.js'
 
-const getSteering = (desiredVelocity, currentVelocity) => p5.Vector.sub(desiredVelocity, currentVelocity)
+const getSteering = (desiredVelocity, currentVelocity) => Vec2.sub(desiredVelocity, currentVelocity)
 const getAccelerationFromForce = (mass, force, limit) => {
-    const resultingAcceleration = p5.Vector.div(force, mass)
+    const resultingAcceleration = Vec2.div(force, mass)
     resultingAcceleration.limit(limit)
 
     return resultingAcceleration
@@ -13,19 +14,19 @@ const canBounce = self => ({
         const forces = []
         
         if (self.position.x + self.velocity.x - self.radius < xMin) {
-            forces.push(p.createVector(self.maxSpeed, 0))
+            forces.push(new Vec2(self.maxSpeed, 0))
         }
 
         if (self.position.x + self.velocity.x + self.radius > xMax) {
-            forces.push(p.createVector(self.maxSpeed * -1, 0))
+            forces.push(new Vec2(self.maxSpeed * -1, 0))
         }
 
         if (self.position.y + self.velocity.y - self.radius < yMin) {
-            forces.push(p.createVector(0, self.maxSpeed))
+            forces.push(new Vec2(0, self.maxSpeed))
         }
 
         if (self.position.y + self.velocity.y + self.radius > yMax) {
-            forces.push(p.createVector(0, self.maxSpeed * -1))
+            forces.push(new Vec2(0, self.maxSpeed * -1))
         }
 
         for (const force of forces) {
@@ -49,35 +50,16 @@ const canApplyForce = self => ({
 const canUpdate = self => ({
     update: () => {
         self.position.add(self.velocity)
-        self.position.x = p.constrain(self.position.x, 0, topDownWidth)
-        self.position.y = p.constrain(self.position.y, 0, topDownHeight)
+        self.position.x = constrain(self.position.x, 0, self.world.params.width)
+        self.position.y = constrain(self.position.y, 0, self.world.params.height)
         self.velocity.add(self.acceleration)
         self.velocity.limit(self.maxSpeed)
-        self.velocity.setMag(p.max(self.velocity.mag(), self.minSpeed))
+        self.velocity.setMag(Math.max(self.velocity.mag(), self.minSpeed))
         self.acceleration.mult(0)
         self.shape = self.generateShape(self)
     }
 })
 
 const motileBehaviors = self => Object.assign({}, canBounce(self), canSteer(self), canApplyForce(self), canUpdate(self))
-
-const Motile = (baseSpeed, minSpeed, maxSpeed, maxForce, mass = 1) => {
-    const velocity = p5.Vector.random2D()
-    velocity.setMag(baseSpeed)
-
-    const self = {
-        baseSpeed,
-        minSpeed,
-        maxSpeed,
-        maxForce,
-        mass,
-        position: p.createVector(p.random(topDownWidth), p.random(topDownHeight)),
-        velocity,
-        acceleration: p.createVector(),
-        radius: 1,
-    }
-
-    return Object.assign(self, motileBehaviors(self))
-}
 
 export {motileBehaviors}
