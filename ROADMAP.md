@@ -18,8 +18,18 @@ finishes it.
   _Done when:_ mean shoak score rises over 50 generations on 5 seeds (`yarn sim`). Depends on 1 and 2.
 - [ ] **4. Audit CNN layers** (shapes, known inputs, init scale).
   _Done when:_ layer tests against hand-computed outputs pass.
-- [ ] **5. Turn foish brains back on** behind `params.foishBrains`.
-  _Done when:_ foish survival time improves in seeded runs.
+- [ ] **5. Foish brains, with a `foishMode` parameter** replacing `params.foishBrains`. Each mode needs a
+  different brain shape, so changing it resets the world (the UI reinitialises, like a slider change).
+    - `flock`: today's behaviour, flocking only. The baseline.
+    - `hybrid` (default): the brain sees what the foish sees and outputs the weights of the three flock forces
+      (separation, alignment, cohesion) plus one extra steering force. Evolution tunes the flocking instead of
+      fighting it, and random early brains still school. The brain can think every N ticks
+      (`foishThinkInterval`) while flocking runs every tick, which keeps it cheap.
+    - `brain`: the brain alone steers. The experiment: does schooling emerge by itself under shoak pressure?
+
+  _Done when:_ all three modes run with `yarn sim --param foishMode=<mode>`; `flock` gives the same seeded results as
+  master before the task; and on 3 seeds the mean foish lifespan per generation rises in `hybrid` and `brain`
+  mode, compared with `flock` in the PR. Best done after 1 and 2, since foishes use the same GA.
 - [ ] **6. Learning report.** `yarn report` turns `runs/*.json` into a static HTML page of fitness curves.
 
 ## Phase 2: performance
