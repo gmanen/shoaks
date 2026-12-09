@@ -57,24 +57,51 @@ export default class Brain {
         brain.convNet = this.convNet.clone()
         brain.denseNet = this.denseNet.clone()
 
+        // The empty constructor skips the shape bookkeeping, so copy it. Without it the clone's dense net
+        // got an empty input and output only its biases, whatever the agent saw.
+        brain.additionalInputs = this.additionalInputs
+        brain.flattenedConvSize = this.flattenedConvSize
+        brain.flattenBuffer = new Float64Array(this.flattenedConvSize)
+        brain.denseInput = new Float64Array(this.denseInput.length)
+
         return brain
     }
 
-    crossover(parentBrain) {
+    /**
+     * Uniform crossover at the neuron level. The child starts as a deep copy of `this`, then each neuron
+     * (a conv kernel or a dense neuron: its incoming weights plus its bias) is replaced, with probability
+     * 1/2, by a copy of the same neuron from `otherParent`.
+     *
+     * Why whole neurons and not single weights: a neuron's weights only make sense together (they form one
+     * feature detector), so mixing them weight by weight mostly produces noise. Swapping whole neurons keeps
+     * each parent's detectors intact and recombines which ones the child has.
+     *
+     * Both parents are left untouched, and the child shares no Volume with either of them.
+     */
+    crossover(otherParent) {
         const childBrain = this.clone()
 
-        this.crossoverNeuralNet(this.convNet, parentBrain.convNet)
-        this.crossoverNeuralNet(this.denseNet, parentBrain.denseNet)
+        this.crossoverNeuralNet(childBrain.convNet, otherParent.convNet)
+        this.crossoverNeuralNet(childBrain.denseNet, otherParent.denseNet)
 
         return childBrain
     }
 
-    crossoverNeuralNet(myNN, parentNN) {
-        for (let layerIndex = 0; layerIndex < myNN.layers.length; layerIndex++) {
-            for (let i = 0; i < myNN.layers[layerIndex].biases.length; i++) {
-                if (random() < 0.5) { // Picks the other parent
-                    myNN.layers[layerIndex].biases[i] = parentNN.layers[layerIndex].biases[i]
-                    myNN.layers[layerIndex].weights[i] = parentNN.layers[layerIndex].weights[i]
+    crossoverNeuralNet(childNN, otherNN) {
+        for (let layerIndex = 0; layerIndex < childNN.layers.length; layerIndex++) {
+            const childLayer = childNN.layers[layerIndex]
+            const otherLayer = otherNN.layers[layerIndex]
+
+            // Activation and pooling layers have no genes.
+            if (!Array.isArray(childLayer.weights)) {
+                continue
+            }
+
+            // weights[i] holds neuron i's incoming weights; biases is a Volume of width = number of neurons.
+            for (let i = 0; i < childLayer.weights.length; i++) {
+                if (random() < 0.5) {
+                    childLayer.weights[i] = otherLayer.weights[i].clone()
+                    childLayer.biases.data[0][0][i] = otherLayer.biases.data[0][0][i]
                 }
             }
         }

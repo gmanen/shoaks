@@ -100,8 +100,8 @@ The owner reviews and merges. Do not merge, force-push shared branches, or delet
 
 ## Known state (December 2026)
 
-- Learning is broken; see ROADMAP.md phase 1. Confirmed bugs: `Brain.crossover` writes the second
-  parent's genes into the first parent instead of the child and shares weight Volumes; roulette
+- Learning is broken; see ROADMAP.md phase 1. Crossover and `Brain.clone` are fixed (task 1).
+  Confirmed bugs left: roulette
   selection in `Population.select` starts its cumulative offset at a raw (unnormalised) fitness, so it
   almost always picks individual 0; fitness is `(score × sd)^4`, and the turning-SD penalty makes most
   shoaks' fitness about zero.
