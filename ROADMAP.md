@@ -53,14 +53,14 @@ finishes it.
   the browser at 200, 2,000 and 10,000 agents.
   _Done when:_ the numbers are in the bench output or the learning report. They decide whether the renderer
   ever needs to change (see the note below).
-- [ ] **12. Cheaper drawing in `src/render/draw.js`.** Cache the HSB colour strings and batch draws per colour.
+- [x] **12. Cheaper drawing in `src/render/draw.js`.** Cache the HSB colour strings and batch draws per colour.
   Today `color('hsba(...)')` is parsed once per agent per frame.
   _Done when:_ the render timing from task 11 drops, with the same picture.
 - [ ] **13. Simulation in a Web Worker**, rendering from snapshots. The worker posts a transferable
   `Float32Array` (x, y, heading, colour, radius per agent) each tick. p5 stays on the main thread because it
   can't run in a worker.
   _Done when:_ the UI holds 60 fps with 500 brains.
-- [ ] **14. Upgrade p5 0.9 to 2.x from npm** and drop the CDN tag and the `p5.dom` addon (2.x includes it).
+- [x] **14. Upgrade p5 0.9 to 2.x from npm** and drop the CDN tag and the `p5.dom` addon (2.x includes it).
   Watch the breaking changes: async `setup()` replaces `preload()`, and `createVector()` no longer defaults
   to 3D. Move amCharts and Bootstrap to npm in the same spirit.
   _Done when:_ the top-down view and both POV views render the same, with no CDN script tags.

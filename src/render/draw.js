@@ -1,32 +1,120 @@
 /**
  * p5 drawing for the simulation. Reads the world, never changes it.
- * Everything here receives the p5 instance (`sketch`) explicitly: no globals.
+ * Everything here receives the p5 instance (`sketch`) explicitly, or a draw context that holds it: no globals.
+ *
+ * Two things keep a frame cheap:
+ * - Colours are built once and cached. Building a p5 colour means converting HSB to RGB and allocating an
+ *   object; doing it per agent per frame was most of the cost of drawing.
+ * - Agents are drawn grouped by colour, so fill/stroke change once per colour instead of once per agent,
+ *   and all foishes of one colour go into a single TRIANGLES shape (one path) instead of one shape each.
+ *   The price: agents of different colours that overlap may stack in a different order than before.
  */
 import {map} from '../core/math.js'
+import {hsbColor} from './color.js'
 
-export const drawShoak = (sketch, shoak, world) => {
-    const best = world.frenzy.aliveBest
-    const opacity = map(null === best || 0 === best.score ? 1 : shoak.score / best.score, 0, 1, 50, 255, true)
-    const shoakColor = sketch.color('hsba(' + shoak.color + ', 100%, 80%, ' + opacity + ')')
+/**
+ * Per-canvas drawing state. The colour cache lives here (one per p5 instance) rather than at module level,
+ * because a p5 colour belongs to the instance that made it.
+ *
+ * @param {any} sketch the p5 instance
+ */
+export const createDrawContext = sketch => ({sketch, colors: new Map()})
 
-    sketch.stroke(shoakColor)
-    sketch.fill(shoakColor)
-    sketch.circle(Math.floor(shoak.position.x), Math.floor(shoak.position.y), shoak.radius * 2)
-}
+/**
+ * A cached p5 colour. Hues and brightnesses are whole numbers here (hues are integer degrees, POV
+ * brightness is floored), so the cache holds at most a few thousand entries.
+ */
+const cachedColor = (ctx, hue, saturation, brightness) => {
+    const key = hue * 1e6 + saturation * 1e3 + brightness
+    let color = ctx.colors.get(key)
 
-export const drawFoish = (sketch, foish) => {
-    const foishColor = sketch.color('hsba(' + foish.color + ', 100%, 80%, 1)')
-
-    sketch.strokeWeight(1)
-    sketch.stroke(foishColor)
-    sketch.fill(foishColor)
-    sketch.beginShape(sketch.TRIANGLES)
-
-    for (const point of foish.shape) {
-        sketch.vertex(point.x, point.y)
+    if (color === undefined) {
+        color = hsbColor(ctx.sketch, hue, saturation, brightness)
+        ctx.colors.set(key, color)
     }
 
-    sketch.endShape(sketch.CLOSE)
+    return color
+}
+
+/** Buckets agents by their hue, keeping each bucket in population order. */
+const groupByColor = agents => {
+    const groups = new Map()
+
+    for (const agent of agents) {
+        const group = groups.get(agent.color)
+
+        if (group) group.push(agent)
+        else groups.set(agent.color, [agent])
+    }
+
+    return groups
+}
+
+export const drawShoaks = (ctx, shoaks) => {
+    const {sketch} = ctx
+
+    // An earlier version computed an opacity of 50-255 from the shoak's score, but passed it as a CSS alpha
+    // (0-1), so it was always clamped to fully opaque. They stay opaque so the picture doesn't change.
+    for (const [hue, group] of groupByColor(shoaks)) {
+        const color = cachedColor(ctx, hue, 100, 80)
+        sketch.stroke(color)
+        sketch.fill(color)
+
+        for (const shoak of group) {
+            sketch.circle(Math.floor(shoak.position.x), Math.floor(shoak.position.y), shoak.radius * 2)
+        }
+    }
+}
+
+export const drawFoishes = (ctx, foishes) => {
+    const {sketch} = ctx
+
+    sketch.strokeWeight(1)
+
+    for (const [hue, group] of groupByColor(foishes)) {
+        const color = cachedColor(ctx, hue, 100, 80)
+        sketch.stroke(color)
+        sketch.fill(color)
+
+        // In TRIANGLES mode every three vertices make a separate triangle, so one shape holds the whole group
+        sketch.beginShape(sketch.TRIANGLES)
+
+        for (const foish of group) {
+            for (const point of foish.shape) {
+                sketch.vertex(point.x, point.y)
+            }
+        }
+
+        sketch.endShape(sketch.CLOSE)
+    }
+}
+
+/**
+ * First-person view: one vertical bar per ray that hit something. Closer hits are taller (height falls
+ * linearly with distance) and brighter (brightness falls with distance squared, a cheap stand-in for light
+ * fading with distance). The distance is already projected onto the view direction by `see()`, which avoids
+ * the fisheye bulge you get from raw ray lengths.
+ */
+export const drawPov = (ctx, best, width, height) => {
+    const {sketch} = ctx
+    const maxDist = best.sightRadius
+    const maxDistSquared = maxDist * maxDist
+    const w = width / best.sight.length
+
+    sketch.noStroke()
+    sketch.rectMode(sketch.CENTER)
+
+    for (let i = 0; i < best.sight.length; i++) {
+        const {distance, color: hue} = best.sight[i]
+
+        if (distance >= 0) {
+            const light = Math.floor(map(distance * distance, 0, maxDistSquared, 80, 20, true))
+            const h = map(distance, 0, maxDist, height, 0, true)
+
+            sketch.fill(cachedColor(ctx, hue, 100, light))
+            sketch.rect(i * w + w / 2, height / 2, w + 1, h)
+        }
+    }
 }
 
 /** Rays, hits, current heading (blue) and desired heading (red) recorded by `see()`/`think()` in debug mode. */
