@@ -46,7 +46,8 @@ const cases = [
             setSeed(1)
             const brain = new Brain(91, 1, 2)
             brain.randomize()
-            const sight = Array.from({length: 91}, () => random())
+            // Same call as shoak.think(): 90 rays plus hunger as a 91st conv input (task 3 moves hunger to the dense extra)
+            const sight = Array.from({length: 90}, () => random())
             return () => { brain.evaluate(sight.concat([0.5])) }
         },
     },
