@@ -12,7 +12,7 @@ finishes it.
 
 - [x] **1. Fix crossover.** The child gets genes from both parents as deep copies; parents are untouched.
   _Done when:_ unit tests on child vs parent weights pass.
-- [ ] **2. Fix roulette selection**, and add tournament selection as an option.
+- [x] **2. Fix roulette selection**, and add tournament selection as an option.
   _Done when:_ a statistical test shows selection frequency tracks fitness share.
 - [ ] **3. Rework fitness.** Drop the `^4`, keep a sane anti-spinning penalty.
   _Done when:_ mean shoak score rises over 50 generations on 5 seeds (`yarn sim`). Depends on 1 and 2.

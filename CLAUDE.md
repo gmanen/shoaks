@@ -100,10 +100,8 @@ The owner reviews and merges. Do not merge, force-push shared branches, or delet
 
 ## Known state (December 2026)
 
-- Learning is broken; see ROADMAP.md phase 1. Crossover and `Brain.clone` are fixed (task 1).
-  Confirmed bugs left: roulette
-  selection in `Population.select` starts its cumulative offset at a raw (unnormalised) fitness, so it
-  almost always picks individual 0; fitness is `(score × sd)^4`, and the turning-SD penalty makes most
+- Learning is broken; see ROADMAP.md phase 1. Crossover and `Brain.clone` (task 1) and selection
+  (task 2, `params.selection` = roulette or tournament) are fixed. Confirmed bugs left: fitness is `(score × sd)^4`, and the turning-SD penalty makes most
   shoaks' fitness about zero.
 - Performance: one shoak brain forward pass is about 0.7 ms, so a frame with 30 brains is about 30 ms
   (`yarn bench`). Nested `data[d][h][w]` arrays in `Volume` are the main suspect.

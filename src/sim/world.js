@@ -54,14 +54,16 @@ export default class World {
             frenzySize,
             this.params.shoakReproductionRate / 100,
             this.params.shoakMutationRate / 100,
-            (id) => Shoak(this, id)
+            (id) => Shoak(this, id),
+            {selection: this.params.selection, tournamentSize: this.params.tournamentSize}
         )
 
         this.school = new Population(
             schoolSize,
             this.params.foishReproductionRate / 100,
             this.params.foishMutationRate / 100,
-            (id) => Foish(this, id)
+            (id) => Foish(this, id),
+            {selection: this.params.selection, tournamentSize: this.params.tournamentSize}
         )
 
         for (const shoak of this.frenzy.populate()) {
