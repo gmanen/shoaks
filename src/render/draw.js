@@ -2,12 +2,12 @@
  * p5 drawing for the simulation. Reads the world, never changes it.
  * Everything here receives the p5 instance (`sketch`) explicitly: no globals.
  */
-import {map} from '../core/math.js'
+import {hsbColor} from './color.js'
 
-export const drawShoak = (sketch, shoak, world) => {
-    const best = world.frenzy.aliveBest
-    const opacity = map(null === best || 0 === best.score ? 1 : shoak.score / best.score, 0, 1, 50, 255, true)
-    const shoakColor = sketch.color('hsba(' + shoak.color + ', 100%, 80%, ' + opacity + ')')
+export const drawShoak = (sketch, shoak) => {
+    // This used to compute an opacity of 50-255 from the shoak's score, but passed it as a CSS alpha
+    // (0-1), so it was always clamped to fully opaque. Kept opaque so the picture doesn't change.
+    const shoakColor = hsbColor(sketch, shoak.color, 100, 80)
 
     sketch.stroke(shoakColor)
     sketch.fill(shoakColor)
@@ -15,7 +15,7 @@ export const drawShoak = (sketch, shoak, world) => {
 }
 
 export const drawFoish = (sketch, foish) => {
-    const foishColor = sketch.color('hsba(' + foish.color + ', 100%, 80%, 1)')
+    const foishColor = hsbColor(sketch, foish.color, 100, 80)
 
     sketch.strokeWeight(1)
     sketch.stroke(foishColor)

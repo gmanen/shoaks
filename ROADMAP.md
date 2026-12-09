@@ -60,7 +60,7 @@ finishes it.
   `Float32Array` (x, y, heading, colour, radius per agent) each tick. p5 stays on the main thread because it
   can't run in a worker.
   _Done when:_ the UI holds 60 fps with 500 brains.
-- [ ] **14. Upgrade p5 0.9 to 2.x from npm** and drop the CDN tag and the `p5.dom` addon (2.x includes it).
+- [x] **14. Upgrade p5 0.9 to 2.x from npm** and drop the CDN tag and the `p5.dom` addon (2.x includes it).
   Watch the breaking changes: async `setup()` replaces `preload()`, and `createVector()` no longer defaults
   to 3D. Move amCharts and Bootstrap to npm in the same spirit.
   _Done when:_ the top-down view and both POV views render the same, with no CDN script tags.

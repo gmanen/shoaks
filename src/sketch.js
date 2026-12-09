@@ -1,12 +1,16 @@
-/* global p5, am4core, am4charts */
 /**
  * Browser entry point: UI controls, p5 canvases and the stats chart.
  * The simulation itself lives in src/sim/world.js and knows nothing about the browser.
  */
+import p5 from 'p5'
+import * as am4core from '@amcharts/amcharts4/core'
+import * as am4charts from '@amcharts/amcharts4/charts'
+import 'bootstrap/dist/css/bootstrap.min.css'
 import World from './sim/world.js'
 import {defaultParams} from './sim/params.js'
 import {map} from './core/math.js'
 import {drawShoak, drawFoish, drawDebug, drawQuadtree, drawHighlight} from './render/draw.js'
+import {hsbColor} from './render/color.js'
 
 const povWidth = 500
 const povHeight = 400
@@ -55,7 +59,7 @@ new p5(sketch => {
 
         // Drawing the top down scene
         for (const shoak of world.frenzy.population()) {
-            drawShoak(sketch, shoak, world)
+            drawShoak(sketch, shoak)
         }
 
         for (const foish of world.school.population()) {
@@ -93,9 +97,9 @@ for (const container of ['shoak-pov-sketch', 'foish-pov-sketch']) {
 
             let best = null
 
-            if ('shoak' === sketch.canvas.parentElement.id.substr(0, 'shoak'.length)) {
+            if (sketch.canvas.parentElement.id.startsWith('shoak')) {
                 best = world.frenzy.aliveBest
-            } else if ('foish' === sketch.canvas.parentElement.id.substr(0, 'foish'.length)) {
+            } else if (sketch.canvas.parentElement.id.startsWith('foish')) {
                 best = world.school.aliveBest
             }
 
@@ -113,7 +117,7 @@ for (const container of ['shoak-pov-sketch', 'foish-pov-sketch']) {
                         const h = map(distance, 0, maxDist, povHeight, 0, true)
 
                         sketch.noStroke()
-                        sketch.fill(sketch.color('hsb(' + pointColor + ', 100%, ' + light + '%)'))
+                        sketch.fill(hsbColor(sketch, pointColor, 100, light))
                         sketch.rectMode(sketch.CENTER)
 
                         sketch.rect(i * w + w / 2, povHeight / 2, w + 1, h)
