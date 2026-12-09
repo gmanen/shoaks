@@ -44,11 +44,11 @@ const cases = [
         opsPerSample: 200,
         setup: () => {
             setSeed(1)
-            const brain = new Brain(91, 1, 2)
+            const brain = new Brain(90, 1, 2)
             brain.randomize()
-            // Same call as shoak.think(): 90 rays plus hunger as a 91st conv input (task 3 moves hunger to the dense extra)
+            // Same call as shoak.think(): 90 rays into the conv net, hunger as the dense net's extra input
             const sight = Array.from({length: 90}, () => random())
-            return () => { brain.evaluate(sight.concat([0.5])) }
+            return () => { brain.evaluate(sight, [0.5]) }
         },
     },
     {

@@ -25,7 +25,10 @@ export default class Population {
         this.generateIndividual = generateIndividual
 
         this.individuals = []
-        this.graveyard = new Graveyard()
+        // Twice the population: enough to breed a full generation from the last two generations' worth of dead.
+        this.graveyard = new Graveyard(2 * size)
+        /** Dead not yet summarised in the world's history; the world drains it (see World.recordCohorts) */
+        this.unrecordedDeaths = []
         this.allTimeBest = 0
         this.aliveBest = null
         this.generation = 1
@@ -108,7 +111,9 @@ export default class Population {
         const index = this.individuals.indexOf(individual)
 
         if (index >= 0) {
-            this.graveyard.addCorpse(this.individuals.splice(index, 1)[0])
+            const corpse = this.individuals.splice(index, 1)[0]
+            this.graveyard.addCorpse(corpse)
+            this.unrecordedDeaths.push(corpse)
         }
     }
 

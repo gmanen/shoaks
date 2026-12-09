@@ -96,6 +96,7 @@ for (const seed of seeds) {
         msPerTick: Number((elapsed / ticks).toFixed(3)),
         shoakGenerations: shoakGenerations.length,
         allTimeBestScore: world.frenzy.allTimeBest,
+        meanScoreFirst5: mean(shoakGenerations.slice(0, 5).map(g => g.meanScore)),
         meanBestScoreLast5: mean(shoakGenerations.slice(-5).map(g => g.bestScore)),
         meanScoreLast5: mean(shoakGenerations.slice(-5).map(g => g.meanScore)),
         aliveShoaks: world.frenzy.population().length,

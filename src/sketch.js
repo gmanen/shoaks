@@ -160,7 +160,7 @@ function refreshChart(toChart) {
     if ('aliveBest' === toChart && world.frenzy.aliveBest) {
         chart.data = world.frenzy.aliveBest.neuralNetResults
 
-        chartTitle.innerHTML = 'Best alive shoak (fitness: '+Math.pow(world.frenzy.aliveBest.fitness(), 1/4).toFixed(2)+')'
+        chartTitle.innerHTML = 'Best alive shoak (fitness: '+world.frenzy.aliveBest.fitness().toFixed(2)+')'
     } else if ('aliveBest' !== toChart) {
         const corpses = world.frenzy.graveyard.corpses.sort((a, b) => b.fitness() - a.fitness())
 
@@ -170,7 +170,7 @@ function refreshChart(toChart) {
             }
 
             chart.data = corpses[toChart].neuralNetResults
-            chartTitle.innerHTML = 'Dead shoak '+(toChart+1)+' / '+corpses.length+' (fitness: '+Math.pow(corpses[toChart].fitness(), 1/4).toFixed(2)+')'
+            chartTitle.innerHTML = 'Dead shoak '+(toChart+1)+' / '+corpses.length+' (fitness: '+corpses[toChart].fitness().toFixed(2)+')'
         }
     }
 }

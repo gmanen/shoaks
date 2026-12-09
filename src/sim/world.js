@@ -7,14 +7,18 @@ import {resolveParams} from './params.js'
 
 /**
  * @typedef {object} GenerationStats
+ * Stats of one cohort: the next `size` individuals of a population to die (size = frenzySize or the school
+ * size), plus a smaller last cohort when a population goes extinct. Populations refill their empty slots
+ * as they go, so they rarely go extinct; cohorts give a steady "generation" clock either way.
  * @property {string} species 'shoak' | 'foish'
- * @property {number} generation
- * @property {number} endTick tick at which the generation went extinct
- * @property {number} individuals how many died during the generation
+ * @property {number} generation cohort number, 1, 2, 3... per species
+ * @property {number} breedingGeneration `population.generation` when the cohort closed (counts extinctions)
+ * @property {number} endTick tick at which the cohort's last member died
+ * @property {number} individuals how many died in the cohort
  * @property {number} bestScore
  * @property {number} meanScore
  * @property {number} medianScore
- * @property {number} meanFitness mean of fitness^(1/4), the scale the UI shows
+ * @property {number} meanFitness
  * @property {number} meanLifespan in ticks
  */
 
@@ -40,6 +44,8 @@ export default class World {
         this.tick = 0
         /** @type {GenerationStats[]} */
         this.history = []
+        /** Cohorts recorded so far, per species */
+        this.cohortCount = {shoak: 0, foish: 0}
 
         const frenzySize = this.params.frenzySize
         const schoolSize = frenzySize * this.params.schoolSize
@@ -95,14 +101,14 @@ export default class World {
         const {padding, width, height} = this.params
 
         if (this.frenzy.isExtinct()) {
-            this.recordGeneration('shoak', this.frenzy)
+            this.recordCohorts('shoak', this.frenzy, true)
             for (const shoak of this.frenzy.nextGeneration()) {
                 this.insert(shoak, 'shoak')
             }
         }
 
         if (this.school.isExtinct()) {
-            this.recordGeneration('foish', this.school)
+            this.recordCohorts('foish', this.school, true)
             for (const foish of this.school.nextGeneration()) {
                 this.insert(foish, 'foish')
             }
@@ -147,6 +153,9 @@ export default class World {
         this.school.hunger()
         this.school.age()
 
+        this.recordCohorts('shoak', this.frenzy)
+        this.recordCohorts('foish', this.school)
+
         for (const shoak of this.frenzy.population()) {
             shoak.update()
             this.qtree.move(shoak.id, shoak.position.x, shoak.position.y, shoak.shape, {
@@ -169,28 +178,40 @@ export default class World {
     }
 
     /**
-     * Summarise a generation that just went extinct, from its graveyard, before it is cleared.
+     * Turn every full cohort of new dead into a `history` entry, and with `flush` (extinction) the leftover
+     * partial cohort too.
      * @param {'shoak' | 'foish'} species
      * @param {Population} population
+     * @param {boolean} [flush]
      */
-    recordGeneration(species, population) {
-        const corpses = population.graveyard.corpses
+    recordCohorts(species, population, flush = false) {
+        const dead = population.unrecordedDeaths
 
-        if (corpses.length === 0) return
+        while (dead.length >= population.size || (flush && dead.length > 0)) {
+            this.recordCohort(species, population, dead.splice(0, population.size))
+        }
+    }
 
+    /**
+     * @param {'shoak' | 'foish'} species
+     * @param {Population} population
+     * @param {any[]} corpses
+     */
+    recordCohort(species, population, corpses) {
         const scores = corpses.map(c => c.score).sort((a, b) => a - b)
         const mid = scores.length >> 1
         const sum = (/** @type {number[]} */ values) => values.reduce((total, value) => total + value, 0)
 
         this.history.push({
             species,
-            generation: population.generation,
+            generation: ++this.cohortCount[species],
+            breedingGeneration: population.generation,
             endTick: this.tick,
             individuals: corpses.length,
             bestScore: scores[scores.length - 1],
             meanScore: sum(scores) / scores.length,
             medianScore: scores.length % 2 ? scores[mid] : (scores[mid - 1] + scores[mid]) / 2,
-            meanFitness: sum(corpses.map(c => Math.pow(c.fitness(), 1 / 4))) / corpses.length,
+            meanFitness: sum(corpses.map(c => c.fitness())) / corpses.length,
             meanLifespan: sum(corpses.map(c => c.currentAge)) / corpses.length,
         })
     }

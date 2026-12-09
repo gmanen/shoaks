@@ -23,7 +23,7 @@
  * @property {number} bestScore
  * @property {number} meanScore
  * @property {number} medianScore
- * @property {number} meanFitness mean of fitness^(1/4)
+ * @property {number} meanFitness mean fitness (score × spinning factor)
  * @property {number} meanLifespan in ticks
  */
 
@@ -68,7 +68,7 @@ export const METRICS = {
         {key: 'bestScore', title: 'Best score', description: 'Score of the best shoak of each generation.'},
         {key: 'meanScore', title: 'Mean score', description: 'Mean score over every shoak of the generation.'},
         {key: 'medianScore', title: 'Median score', description: 'Half the generation scored less than this.'},
-        {key: 'meanFitness', title: 'Mean fitness^(1/4)', description: 'The fourth root undoes the ^4 in the fitness function, so the numbers stay readable.'},
+        {key: 'meanFitness', title: 'Mean fitness', description: 'Score × spinning factor: the score, scaled down to as little as a tenth for a shoak whose turn barely varies.'},
         {key: 'meanLifespan', title: 'Mean lifespan (ticks)', description: 'How long shoaks lived before starving.'},
     ],
     foish: [
@@ -520,7 +520,7 @@ const HOVER_SCRIPT = `
  */
 export const renderReport = (files, {smooth = 1} = {}) => {
     const intro = `<p>${files.length} run file${files.length === 1 ? '' : 's'}: ${files.map(f => escapeHtml(f.name)).join(', ')}. `
-        + 'Each point is one generation, recorded when the population went extinct. Hover a chart for values; '
+        + 'Each point is one cohort: the next frenzySize shoaks to die (or the school size for foishes). Hover a chart for values; '
         + 'open "Table" for the numbers.</p>'
     const body = (files.length > 1 ? comparisonSection(files, smooth) : '') + files.map(f => fileSection(f, smooth)).join('')
     return `<!DOCTYPE html>

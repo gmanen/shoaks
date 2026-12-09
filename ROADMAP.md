@@ -14,7 +14,7 @@ finishes it.
   _Done when:_ unit tests on child vs parent weights pass.
 - [x] **2. Fix roulette selection**, and add tournament selection as an option.
   _Done when:_ a statistical test shows selection frequency tracks fitness share.
-- [ ] **3. Rework fitness.** Drop the `^4`, keep a sane anti-spinning penalty.
+- [x] **3. Rework fitness.** Drop the `^4`, keep a sane anti-spinning penalty.
   _Done when:_ mean shoak score rises over 50 generations on 5 seeds (`yarn sim`). Depends on 1 and 2.
 - [x] **4. Audit CNN layers** (shapes, known inputs, init scale).
   _Done when:_ layer tests against hand-computed outputs pass.
