@@ -30,48 +30,57 @@ finishes it.
   _Done when:_ all three modes run with `yarn sim --param foishMode=<mode>`; `flock` gives the same seeded results as
   master before the task; and on 3 seeds the mean foish lifespan per generation rises in `hybrid` and `brain`
   mode, compared with `flock` in the PR. Best done after 1 and 2, since foishes use the same GA.
-- [ ] **6. Learning report.** `yarn report` turns `runs/*.json` into a static HTML page of fitness curves.
+- [ ] **6. Settings audit.** Go through every control on the page and every entry in `src/sim/params.js`:
+  does it work, does it still matter, and what should replace or join it. Known suspects:
+  `shoakNNComplexity`, `shoakNNSize` and their foish twins are read nowhere since the brain shape became
+  fixed, and the foish sight settings only matter once foish brains run. Remove dead settings, fix broken
+  ones, add the new parameters from tasks 3 to 5 (fitness, `foishMode`, think interval) and expose them in
+  the UI. Best done after 3, 4 and 5, which change the brain and fitness parameters.
+  _Done when:_ the PR has a table of every setting (kept, fixed, removed, added, and why); every remaining
+  control has a test or a `yarn sim --param` run showing it changes the simulation; `params.js` and the UI
+  list the same settings.
+- [ ] **7. Learning report.** `yarn report` turns `runs/*.json` into a static HTML page of fitness curves.
 
 ## Phase 2: performance
 
-- [ ] **7. Flat `Float32Array` weights** instead of nested `data[d][h][w]`.
+- [ ] **8. Flat `Float32Array` weights** instead of nested `data[d][h][w]`.
   _Done when:_ `yarn bench` forward pass is faster with identical outputs.
-- [ ] **8. Fewer allocations per tick** (reuse vectors, buffers, sight arrays).
+- [ ] **9. Fewer allocations per tick** (reuse vectors, buffers, sight arrays).
   _Done when:_ `yarn bench` tick time drops at 100 brains.
-- [ ] **9. Batched brain evaluation** and a "think every N ticks" option.
+- [ ] **10. Batched brain evaluation** and a "think every N ticks" option.
   _Done when:_ 500 brains under 16 ms per tick.
-- [ ] **10. Render profiling.** `yarn bench` only times `world.step`. Measure draw time against step time in
+- [ ] **11. Render profiling.** `yarn bench` only times `world.step`. Measure draw time against step time in
   the browser at 200, 2,000 and 10,000 agents.
   _Done when:_ the numbers are in the bench output or the learning report. They decide whether the renderer
   ever needs to change (see the note below).
-- [ ] **11. Cheaper drawing in `src/render/draw.js`.** Cache the HSB colour strings and batch draws per colour.
+- [ ] **12. Cheaper drawing in `src/render/draw.js`.** Cache the HSB colour strings and batch draws per colour.
   Today `color('hsba(...)')` is parsed once per agent per frame.
-  _Done when:_ the render timing from task 10 drops, with the same picture.
-- [ ] **12. Simulation in a Web Worker**, rendering from snapshots. The worker posts a transferable
+  _Done when:_ the render timing from task 11 drops, with the same picture.
+- [ ] **13. Simulation in a Web Worker**, rendering from snapshots. The worker posts a transferable
   `Float32Array` (x, y, heading, colour, radius per agent) each tick. p5 stays on the main thread because it
   can't run in a worker.
   _Done when:_ the UI holds 60 fps with 500 brains.
-- [ ] **13. Upgrade p5 0.9 to 2.x from npm** and drop the CDN tag and the `p5.dom` addon (2.x includes it).
+- [ ] **14. Upgrade p5 0.9 to 2.x from npm** and drop the CDN tag and the `p5.dom` addon (2.x includes it).
   Watch the breaking changes: async `setup()` replaces `preload()`, and `createVector()` no longer defaults
   to 3D. Move amCharts and Bootstrap to npm in the same spirit.
   _Done when:_ the top-down view and both POV views render the same, with no CDN script tags.
 
-Renderer note: p5 stays. Swap it (Canvas 2D first, then WebGL2) only if task 10 shows drawing takes more than
+Renderer note: p5 stays. Swap it (Canvas 2D first, then WebGL2) only if task 11 shows drawing takes more than
 about 20% of the frame. WebGPU is worth a look later for batched brain and raycast compute, not for drawing.
 See the [rendering comparison](https://claude.ai/artifact/Q3YV1H3EhaaKxX9hVCgkua).
 
 ## Phase 3: backpropagation
 
-- [ ] **14. Backward pass for every layer**, from scratch.
+- [ ] **15. Backward pass for every layer**, from scratch.
   _Done when:_ numerical gradient checks pass for every layer.
-- [ ] **15. Optimisers** (SGD, then Adam) and a toy supervised task.
+- [ ] **16. Optimisers** (SGD, then Adam) and a toy supervised task.
   _Done when:_ a net learns XOR or a 1D pattern in tests.
 
 ## Phase 4: reinforcement learning
 
-- [ ] **16. Gym-style API on `World`:** `reset(seed)`, `step(actions)`, observations, rewards.
+- [ ] **17. Gym-style API on `World`:** `reset(seed)`, `step(actions)`, observations, rewards.
   _Done when:_ a random policy runs headless.
-- [ ] **17. REINFORCE with baseline** for shoaks.
+- [ ] **18. REINFORCE with baseline** for shoaks.
   _Done when:_ it beats the GA on the same seeds and compute budget.
-- [ ] **18. Actor-critic (A2C)**, then maybe PPO. Same comparison, curves in the report.
-- [ ] **19. Mixed mode:** GA across generations, RL within a lifetime. Compared in the report.
+- [ ] **19. Actor-critic (A2C)**, then maybe PPO. Same comparison, curves in the report.
+- [ ] **20. Mixed mode:** GA across generations, RL within a lifetime. Compared in the report.
