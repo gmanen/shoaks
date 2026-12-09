@@ -8,9 +8,7 @@ import * as am4charts from '@amcharts/amcharts4/charts'
 import 'bootstrap/dist/css/bootstrap.min.css'
 import World from './sim/world.js'
 import {defaultParams} from './sim/params.js'
-import {map} from './core/math.js'
-import {drawShoak, drawFoish, drawDebug, drawQuadtree, drawHighlight} from './render/draw.js'
-import {hsbColor} from './render/color.js'
+import {createDrawContext, drawShoaks, drawFoishes, drawPov, drawDebug, drawQuadtree, drawHighlight} from './render/draw.js'
 
 const povWidth = 500
 const povHeight = 400
@@ -35,6 +33,8 @@ const seedParameter = new URLSearchParams(window.location.search).get('seed')
 let world
 
 new p5(sketch => {
+    const ctx = createDrawContext(sketch)
+
     sketch.setup = function () {
         const canvas = sketch.createCanvas(topDownWidth, topDownHeight)
         canvas.parent('top-down-sketch')
@@ -58,13 +58,8 @@ new p5(sketch => {
         sketch.text('Seed: ' + world.seed, 5, topDownHeight - 80)
 
         // Drawing the top down scene
-        for (const shoak of world.frenzy.population()) {
-            drawShoak(sketch, shoak)
-        }
-
-        for (const foish of world.school.population()) {
-            drawFoish(sketch, foish)
-        }
+        drawShoaks(ctx, world.frenzy.population())
+        drawFoishes(ctx, world.school.population())
 
         if (debug) {
             drawQuadtree(sketch, world.qtree)
@@ -86,6 +81,8 @@ new p5(sketch => {
 
 for (const container of ['shoak-pov-sketch', 'foish-pov-sketch']) {
     new p5(sketch => {
+        const ctx = createDrawContext(sketch)
+
         sketch.setup = function () {
             sketch.createCanvas(povWidth, povHeight)
         }
@@ -104,25 +101,7 @@ for (const container of ['shoak-pov-sketch', 'foish-pov-sketch']) {
             }
 
             if (best && settings.displayPov) {
-                const maxDist = best.sightRadius
-                const w = povWidth / best.sight.length
-                const maxDistSquared = maxDist * maxDist
-
-                for (let i = 0; i < best.sight.length; i++) {
-                    const {distance, color: pointColor} = best.sight[i]
-
-                    if (distance >= 0) {
-                        const distanceSquared = distance * distance
-                        const light = Math.floor(map(distanceSquared, 0, maxDistSquared, 80, 20, true))
-                        const h = map(distance, 0, maxDist, povHeight, 0, true)
-
-                        sketch.noStroke()
-                        sketch.fill(hsbColor(sketch, pointColor, 100, light))
-                        sketch.rectMode(sketch.CENTER)
-
-                        sketch.rect(i * w + w / 2, povHeight / 2, w + 1, h)
-                    }
-                }
+                drawPov(ctx, best, povWidth, povHeight)
             }
         }
     }, container)
