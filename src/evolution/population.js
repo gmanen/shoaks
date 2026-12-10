@@ -124,8 +124,12 @@ export default class Population {
 
         let created = []
 
-        if (this.individuals.length < this.size) {
-            for (let i = 0; i < this.size - this.individuals.length; i++) {
+        // Count the empty slots once: each birth grows `individuals`, and a bound recomputed every pass
+        // would cancel one roll per birth (at rate 1, 8 empty slots used to give only 4 births).
+        const emptySlots = this.size - this.individuals.length
+
+        if (emptySlots > 0) {
+            for (let i = 0; i < emptySlots; i++) {
                 const roll = random()
 
                 if (roll < this.reproductionRate) {

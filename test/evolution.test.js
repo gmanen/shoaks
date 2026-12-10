@@ -158,3 +158,45 @@ describe('Graveyard', () => {
         assert.strictEqual(population.graveyard.capacity, 8)
     })
 })
+
+describe('Population.reproduce (refilling empty slots)', () => {
+    /** A breedable stand-in: cloning or mating yields a new stand-in, mutation is a no-op. */
+    const breeder = () => {
+        const self = {
+            score: 1,
+            fitness: () => 1,
+            mutate: () => {},
+            cloneSelf: () => breeder(),
+            reproduce: () => breeder(),
+        }
+
+        return self
+    }
+
+    beforeEach(() => setSeed(3))
+
+    it('rolls once per empty slot: at rate 1, one call fills every slot', () => {
+        const population = new Population(10, 1, 0, () => breeder())
+        population.individuals.push(breeder(), breeder())
+
+        const born = population.reproduce()
+
+        assert.strictEqual(born.length, 8)
+        assert.strictEqual(population.individuals.length, 10)
+    })
+
+    it('at rate p, births per call average p x empty slots', () => {
+        const population = new Population(20, 0.3, 0, () => breeder())
+        let births = 0
+        const calls = 2000
+
+        for (let i = 0; i < calls; i++) {
+            population.individuals = [breeder(), breeder()]
+            births += population.reproduce().length
+        }
+
+        // 18 empty slots x 0.3 = 5.4 per call; binomial SD per call is sqrt(18 x 0.3 x 0.7) = 1.94,
+        // so the mean of 2000 calls has a standard error of 0.043. 5 SE is 0.22.
+        assert.ok(Math.abs(births / calls - 5.4) < 0.22, `mean births per call ${births / calls}`)
+    })
+})
