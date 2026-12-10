@@ -26,9 +26,9 @@
         <button id="chart-refresh">Refresh</button>
         <button id="chart-next">Next</button>
     </div>
-    <form>
+    <form id="settings-form" onsubmit="return false">
         <hr/>
-        <div class="d-flex">
+        <div class="d-flex flex-wrap align-items-center">
             <div class="custom-control custom-switch mr-4">
                 <input id="display-pov" class="custom-control-input" type="checkbox" checked/>
                 <label for="display-pov" class="custom-control-label">Display POV</label>
@@ -37,219 +37,25 @@
                 <input id="display-stats" class="custom-control-input" type="checkbox" checked/>
                 <label for="display-stats" class="custom-control-label">Display stats</label>
             </div>
-            <div class="custom-control custom-switch">
+            <div class="custom-control custom-switch mr-4">
                 <input id="debug" class="custom-control-input" type="checkbox" checked/>
-                <label for="debug" class="custom-control-label">Debug</label>
+                <label for="debug" class="custom-control-label">Debug (1 shoak, 5 foishes, rays drawn)</label>
+            </div>
+            <div class="form-inline ml-auto">
+                <label for="seed-input" class="mr-2">Seed</label>
+                <input id="seed-input" class="form-control form-control-sm mr-2" type="number" min="0" step="1"
+                       placeholder="random" style="width: 9em;"/>
+                <button id="restart" type="button" class="btn btn-sm btn-primary mr-2">Restart</button>
+                <button id="reset-settings" type="button" class="btn btn-sm btn-outline-secondary">Reset to defaults</button>
             </div>
         </div>
-        <hr/>
-        <div class="d-flex">
-            <div class="d-flex flex-column flex-fill mr-4">
-                <div class="form-group">
-                    <label for="shoaks-population-slider">
-                        Shoak population (<span class="shoaks-population-current">30</span>)
-                    </label>
-                    <input id="shoaks-population-slider" class="custom-range" type="range" min="1" max="50" value="30"/>
-                    <small class="form-text text-muted">
-                        Population size has a significant impact on performance when a new generation starts and all
-                        shoaks are alive.
-                    </small>
-                </div>
-                <div class="form-group">
-                    <label for="shoaks-mutation-rate-slider">
-                        Shoak mutation rate (<span class="shoaks-mutation-rate-current">20</span>%)
-                    </label>
-                    <input id="shoaks-mutation-rate-slider" class="custom-range" type="range" min="5" max="40"
-                           step="5" value="20"/>
-                    <small class="form-text text-muted">
-                        Chance for each neuron of the neural network to mutate when reproducing.
-                    </small>
-                </div>
-                <div class="form-group">
-                    <label for="shoaks-reproduction-rate-slider">
-                        Shoak reproduction rate (<span class="shoaks-reproduction-rate-current">0.1</span>%)
-                    </label>
-                    <input id="shoaks-reproduction-rate-slider" class="custom-range" type="range" min="0" max="5"
-                           step="0.5" value="20"/>
-                    <small class="form-text text-muted">
-                        Chance each cycle for one new shoak to be born.
-                    </small>
-                </div>
-                <div class="form-group">
-                    <label for="shoaks-hunger-rate-slider">
-                        Shoak hunger rate (<span class="shoaks-hunger-rate-current">0.05</span>)
-                    </label>
-                    <input id="shoaks-hunger-rate-slider" class="custom-range" type="range" min="0.01" max="0.1"
-                           step="0.01"
-                           value="0.05"/>
-                    <small class="form-text text-muted">
-                        Mass lost each cycle. A higher value means the shoaks will die quicker.
-                    </small>
-                </div>
-            </div>
-            <div class="d-flex flex-column flex-fill mr-4">
-                <div class="form-group">
-                    <label for="shoaks-perception-radius-slider">
-                        Shoak perception radius (<span class="shoaks-perception-radius-current">200</span> pixels)
-                    </label>
-                    <input id="shoaks-perception-radius-slider" class="custom-range" type="range" min="100" max="500"
-                           step="50" value="200"/>
-                </div>
-                <div class="form-group">
-                    <label for="shoaks-fov-slider">
-                        Shoak field of view (<span class="shoaks-fov-current">90</span>°)
-                    </label>
-                    <input id="shoaks-fov-slider" class="custom-range" type="range" min="45" max="180"
-                           step="5" value="90"/>
-                </div>
-                <div class="form-group">
-                    <label for="shoaks-resolution-slider">
-                        Shoak resolution (<span class="shoaks-resolution-current">0.5</span>)
-                    </label>
-                    <input id="shoaks-resolution-slider" class="custom-range" type="range" min="0.5" max="2"
-                           step="0.5" value="0.5"/>
-                    <small class="form-text text-muted">
-                        Number of ray for each degree of the shoaks' FOV.<br>
-                        Increasing this value improves the quality of the shoaks' sight.
-                    </small>
-                </div>
-            </div>
-            <div class="d-flex flex-column flex-fill">
-                <div class="form-group">
-                    <label for="shoaks-nn-complexity-slider">
-                        Shoak neural net depth (<span class="shoaks-nn-complexity-current">2</span>)
-                    </label>
-                    <input id="shoaks-nn-complexity-slider" class="custom-range" type="range" min="1" max="10" step="1"
-                           value="2"/>
-                    <small class="form-text text-muted">
-                        Number of layers of neurons in the neural network of each shoak.<br>
-                        Increasing this value basically means the shoaks will have more computational power, but will
-                        take longer (mmuch longer with values above 2) to learn.
-                    </small>
-                </div>
-                <div class="form-group">
-                    <label for="shoaks-nn-size-slider">
-                        Shoak neural net size (<span class="shoaks-nn-size-current">12</span>)
-                    </label>
-                    <input id="shoaks-nn-size-slider" class="custom-range" type="range" min="5" max="50" step="1"
-                           value="12"/>
-                    <small class="form-text text-muted">
-                        Number of neurons in each layer.<br>
-                        Increasing this value as the same effect as increasing the complexity, but on a lesser scale.
-                    </small>
-                </div>
-            </div>
-        </div>
-        <hr/>
-        <div class="d-flex">
-            <div class="d-flex flex-column flex-fill mr-4">
-                <div class="form-group">
-                    <label for="foish-mode-select">Foish mode</label>
-                    <select id="foish-mode-select" class="custom-select">
-                        <option value="flock">Flock: boids only, no brain</option>
-                        <option value="hybrid">Hybrid: the brain tunes the flocking and adds a steer</option>
-                        <option value="brain">Brain: the brain alone steers</option>
-                    </select>
-                    <small class="form-text text-muted">
-                        Each mode has its own brain, so changing it restarts the simulation.
-                    </small>
-                </div>
-                <div class="form-group">
-                    <div class="custom-control custom-checkbox">
-                        <input type="checkbox" class="custom-control-input" id="shoak-sees-shoaks">
-                        <label class="custom-control-label" for="shoak-sees-shoaks">Shoaks see other shoaks</label>
-                    </div>
-                    <div class="custom-control custom-checkbox">
-                        <input type="checkbox" class="custom-control-input" id="sight-occlusion">
-                        <label class="custom-control-label" for="sight-occlusion">Occlusion: rays stop at the first thing they hit</label>
-                    </div>
-                    <small class="form-text text-muted">
-                        Both change what brains see, so they restart the simulation.
-                    </small>
-                </div>
-                <div class="form-group">
-                    <label for="foish-population-slider">
-                        Foish population (<span class="foish-population-current">5</span>)
-                    </label>
-                    <input id="foish-population-slider" class="custom-range" type="range" min="1" max="20" value="5"/>
-                    <small class="form-text text-muted">
-                        Number of foish per shoak.
-                    </small>
-                </div>
-                <div class="form-group">
-                    <label for="foish-mutation-rate-slider">
-                        Foish mutation rate (<span class="foish-mutation-rate-current">20</span>%)
-                    </label>
-                    <input id="foish-mutation-rate-slider" class="custom-range" type="range" min="5" max="40"
-                           step="5" value="20"/>
-                    <small class="form-text text-muted">
-                        Chance for each neuron of the neural network to mutate when reproducing.
-                    </small>
-                </div>
-                <div class="form-group">
-                    <label for="foish-reproduction-rate-slider">
-                        Foish reproduction rate (<span class="foish-reproduction-rate-current">20</span>%)
-                    </label>
-                    <input id="foish-reproduction-rate-slider" class="custom-range" type="range" min="0.1" max="40"
-                           step="5" value="20"/>
-                    <small class="form-text text-muted">
-                        Chance each cycle for one new foish to be born.
-                    </small>
-                </div>
-            </div>
-            <div class="d-flex flex-column flex-fill mr-4">
-                <div class="form-group">
-                    <label for="foish-perception-radius-slider">
-                        Foish perception radius (<span class="foish-perception-radius-current">200</span> pixels)
-                    </label>
-                    <input id="foish-perception-radius-slider" class="custom-range" type="range" min="100" max="500"
-                           step="50" value="200"/>
-                </div>
-                <div class="form-group">
-                    <label for="foish-fov-slider">
-                        Foish field of view (<span class="foish-fov-current">280</span>°)
-                    </label>
-                    <input id="foish-fov-slider" class="custom-range" type="range" min="45" max="280"
-                           step="5" value="300"/>
-                </div>
-                <div class="form-group">
-                    <label for="foish-resolution-slider">
-                        Foish resolution (<span class="foish-resolution-current">0.5</span>)
-                    </label>
-                    <input id="foish-resolution-slider" class="custom-range" type="range" min="0.05" max="1"
-                           step="0.05" value="0.1"/>
-                    <small class="form-text text-muted">
-                        Number of ray for each degree of the foishes' FOV.<br>
-                        Increasing this value improves the quality of the foishes' sight.
-                    </small>
-                </div>
-            </div>
-            <div class="d-flex flex-column flex-fill">
-                <div class="form-group">
-                    <label for="foish-nn-complexity-slider">
-                        Foish neural net depth (<span class="foish-nn-complexity-current">2</span>)
-                    </label>
-                    <input id="foish-nn-complexity-slider" class="custom-range" type="range" min="1" max="3" step="1"
-                           value="2"/>
-                    <small class="form-text text-muted">
-                        Number of layers of neurons in the neural network of each foish.<br>
-                        Increasing this value basically means the foishes will have more computational power, but will
-                        take longer to learn.
-                    </small>
-                </div>
-                <div class="form-group">
-                    <label for="foish-nn-size-slider">
-                        Foish neural net size (<span class="foish-nn-size-current">12</span>)
-                    </label>
-                    <input id="foish-nn-size-slider" class="custom-range" type="range" min="5" max="25" step="1"
-                           value="12"/>
-                    <small class="form-text text-muted">
-                        Number of neurons in each layer.<br>
-                        Increasing this value as the same effect as increasing the complexity, but on a lesser scale.
-                    </small>
-                </div>
-            </div>
-        </div>
+        <small class="form-text text-muted">
+            Every setting below restarts the simulation. Leave the seed empty for a random one; the same seed and
+            settings replay the same run.
+        </small>
+        <div id="settings-error" class="alert alert-danger mt-2" style="display: none;"></div>
+        <!-- One section per group of src/sim/params.js, built by src/sketch.js from paramSpecs -->
+        <div id="settings"></div>
         <hr/>
     </form>
     <h2>Why shoak?</h2>

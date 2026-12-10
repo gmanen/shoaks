@@ -31,7 +31,7 @@ const countCalls = (world, method) => {
 }
 
 describe('Foish modes', () => {
-    it('flock: foishes only flock, and keep the pre-mode brain shape so seeded runs match', () => {
+    it('flock: foishes only flock, and have no brain to build, breed or mutate', () => {
         const world = newWorld('flock')
         const thinks = countCalls(world, 'think')
         const schools = countCalls(world, 'school')
@@ -39,7 +39,8 @@ describe('Foish modes', () => {
 
         assert.strictEqual(thinks.calls, 0)
         assert.strictEqual(schools.calls, world.school.population().length)
-        assert.deepStrictEqual(convInputShape(firstFoish(world).brain), [world.params.foishFov, 1, 1])
+        assert.strictEqual(firstFoish(world).brain, null)
+        assert.strictEqual(firstFoish(world).cloneSelf(999).brain, null)
     })
 
     it('hybrid: the brain sees two channels (shoaks, foishes) and outputs 3 flock weights + a steer', () => {

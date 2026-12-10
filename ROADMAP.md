@@ -61,7 +61,7 @@ finishes it.
   schools tighten or loosen. (Numbered 23 to keep the other numbers stable; it belongs before the audit.)
   _Done when:_ both settings have tests; default runs are bit-identical to before; the PR compares off, each
   setting and both on 3 seeds with `yarn report`, and gives the `yarn bench` tick cost.
-- [ ] **8. Settings audit.** Go through every control on the page and every entry in `src/sim/params.js`:
+- [x] **8. Settings audit.** Go through every control on the page and every entry in `src/sim/params.js`:
   does it work, does it still matter, and what should replace or join it. Known suspects:
   `shoakNNComplexity`, `shoakNNSize` and their foish twins are read nowhere since the brain shape became
   fixed, and the foish sight settings only matter once foish brains run. Remove dead settings, fix broken
@@ -71,6 +71,10 @@ finishes it.
   _Done when:_ the PR has a table of every setting (kept, fixed, removed, added, and why); every remaining
   control has a test or a `yarn sim --param` run showing it changes the simulation; `params.js` and the UI
   list the same settings.
+- [ ] **24. Linear foish fitness.** Task 3 dropped the `^4` for shoaks only: a foish's fitness is still its age to the
+  power 4, so under roulette a foish twice as old is 16 times as likely to breed and the oldest few father almost every
+  birth. Use the age (or rank-based tournament) like shoaks. Found by the settings audit.
+  _Done when:_ a test pins foish fitness; the PR compares mean foish lifespan per cohort before and after on 3 seeds.
 - [x] **9. Learning report.** `yarn report` turns `runs/*.json` into a static HTML page of fitness curves.
 
 ## Phase 2: performance

@@ -37,7 +37,7 @@ Note: `yarn check` is a built-in Yarn 1 command, which is why ours is called `ve
 ```
 src/
   core/        random.js (seeded RNG), vec2.js (2D vectors), math.js (map/constrain/dist/radians)
-  sim/         world.js (all state + step()), params.js (every tunable + defaults)
+  sim/         world.js (all state + step()), params.js (every tunable: default + paramSpecs, which the page builds its controls from)
   motile/      motile.js (physics: steer, bounce, update), sighted.js (raycast vision),
                shoak.js, foish.js (agent factories), brain.js (CNN wrapper + GA operators)
   cnn/         hand-written layers: Conv1D, MaxPool1D, FC, ReLU, Sigmoid, Tanh, Softmax, Regression; Volume
@@ -75,6 +75,9 @@ Agents are plain objects built by factory functions (`Shoak(world, id, brain, co
 - **Headless simulation.** Nothing under `src/` except `sketch.js` and `render/` may touch `window`,
   `document`, `p5` or other browser globals (enforced by lint). Rendering reads state; debug visuals are
   recorded on agents (`debugDraw`) only when `world.debug` is on.
+- **Settings.** A new parameter needs a default and a `paramSpecs` entry in `src/sim/params.js` (label, group,
+  range on which the default is a stop, `requires` when it only matters with another setting); the page builds its
+  control from it, and `test/params.test.js` fails without it.
 - **No globals.** Configuration is `world.params`; never add `window.*` or module-level mutable state
   besides the RNG.
 - **Types.** Plain JS with JSDoc. New files start with `// @ts-check` and must pass `yarn typecheck`.
