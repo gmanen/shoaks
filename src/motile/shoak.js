@@ -164,6 +164,8 @@ const Shoak = (world, id, brain, shoakColor) => {
         reacquireTicks: 0,
         /** Ticks spent seeing nothing, over the whole life */
         blindTotal: 0,
+        /** Ticks it thought (so looked), the denominator of the blind share */
+        thinkTicks: 0,
         /** Sum and sum of squares of the turn while blind: their SD tells circling (0) from searching */
         blindTurnSum: 0,
         blindTurnSquares: 0,
@@ -192,6 +194,7 @@ const Shoak = (world, id, brain, shoakColor) => {
             const halfFov = radians(self.fov / 2)
             const hunger = 1 - self.mass / self.maxMass
             const seesPrey = sight.some(value => value > 0)
+            self.thinkTicks++
 
             if (seesPrey) {
                 if (self.blindTicks >= LOST_SIGHT_TICKS) {

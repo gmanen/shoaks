@@ -9,9 +9,6 @@ import {canSee, rayCount} from '../src/motile/sighted.js'
 /**
  * An eye at (100, 300) looking along +x, 10 rays over 10 degrees (ray 5 points straight ahead), and a quadtree
  * holding the given discs.
- *
- * see() only tests a disc against the ray whose 1-degree slice holds the disc's centre, so a disc shows up in
- * one ray however wide it looks. The tests put things in the same slice to make one hide another.
  * @param {{id: string, type: string, x: number, y?: number, r: number}[]} things y defaults to the eye's axis
  */
 const scene = (things) => {
@@ -53,8 +50,9 @@ describe('Sight channels', () => {
 
     it('with occlusion, each ray lands in the channel of the kind it hit, and only there', () => {
         // A shoak straight ahead, and a foish 3 degrees to the left of it (y grows downwards, angles clockwise).
+        // Both small enough to fit in one ray each (under half a degree either side).
         const left = 300 - 150 * Math.tan(3 * Math.PI / 180)
-        const {qtree, eye} = scene([{id: 's', type: 'shoak', x: 150, r: 5}, {id: 'f', type: 'foish', x: 250, y: left, r: 5}])
+        const {qtree, eye} = scene([{id: 's', type: 'shoak', x: 200, r: 0.5}, {id: 'f', type: 'foish', x: 250, y: left, r: 1}])
         const [foish, shoak] = eye.seeChannels(qtree, ['foish', 'shoak'], true)
 
         assert.deepStrictEqual(shoak.map((/** @type {number} */ v) => v > 0), shoak.map((_, i) => i === AHEAD))
@@ -64,6 +62,45 @@ describe('Sight channels', () => {
     it('with one channel, occlusion changes nothing', () => {
         const {qtree, eye} = scene(foishInFront)
         assert.deepStrictEqual(eye.seeChannels(qtree, ['shoak'], true), eye.seeChannels(qtree, ['shoak'], false))
+    })
+})
+
+describe('Sight of wide things', () => {
+    it('sees a close disc in every ray that crosses it, not only the one nearest its centre', () => {
+        // r = 10 at 50 px subtends asin(10 / 50) = 11.5 degrees each side: wider than the 10-degree view.
+        const {qtree, eye} = scene([{id: 'f', type: 'foish', x: 150, r: 10}])
+        const sight = eye.see(qtree, ['foish'])
+
+        assert.ok(sight.every((/** @type {number} */ v) => v > 0), `${sight}`)
+        // The middle ray hits the near edge, 40 px away; side rays hit the curved surface a bit further.
+        assert.ok(Math.abs(sight[AHEAD] - (1 - 40 / 300)) < 1e-9)
+        assert.ok(sight[0] < sight[AHEAD])
+    })
+
+    it('sees a disc whose edge reaches a ray although its centre is in another ray\'s slice', () => {
+        // Centre 3 degrees to the left, radius covering 4.6 degrees: the straight-ahead ray crosses it.
+        const left = 300 - 100 * Math.tan(3 * Math.PI / 180)
+        const {qtree, eye} = scene([{id: 'f', type: 'foish', x: 200, y: left, r: 8}])
+        const sight = eye.see(qtree, ['foish'])
+
+        assert.ok(sight[AHEAD] > 0, `${sight}`)
+        assert.strictEqual(sight[AHEAD + 2], 0)
+    })
+
+    it('sees a disc behind it across the seam at +-180 degrees', () => {
+        const qtree = new Quadtree(300, 300, 300, 300, 4)
+        // Straight behind the eye, 30 px away: relative angle 180 degrees, which normalises to -180 or 180.
+        qtree.insert(new Point('f', 'foish', 70, 300, new Circle(70, 300, 15), {color: 0}))
+        const eye = /** @type {any} */ ({
+            id: 'eye', world: null, position: new Vec2(100, 300), velocity: new Vec2(1, 0),
+            fov: 359, resolution: 0.1, sightRadius: 300,
+        })
+        Object.assign(eye, canSee(eye))
+        const sight = eye.see(qtree, ['foish'])
+
+        // Rays every 10 degrees from -179.5: the disc spans +-30 degrees around 180, so the first 3 and last 3.
+        assert.ok(sight[0] > 0 && sight[2] > 0 && sight[sight.length - 1] > 0 && sight[sight.length - 3] > 0, `${sight}`)
+        assert.strictEqual(sight[18], 0)
     })
 })
 
