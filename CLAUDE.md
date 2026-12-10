@@ -118,7 +118,8 @@ The owner reviews and merges. Do not merge, force-push shared branches, or delet
 - Performance: `Volume` stores its numbers in one flat `Float64Array` (`values`, index
   `(d * height + h) * width + w`); `data[d][h]` rows are views into it. Hot loops use `values`. One shoak brain
   forward pass is about 0.13 ms; `world.step` is about 6 ms with 30 brains and 54 ms with 300 (`yarn bench`).
-  The conv layers are still most of a tick. Keep the summation order when touching them: seeded runs replay
+  `shoakThinkInterval` (like `foishThinkInterval`) lets shoaks think every N ticks: 500 brains take ~24 ms
+  per tick at 4. The conv layers are still most of a tick. Keep the summation order when touching them: seeded runs replay
   bit for bit.
 - The browser page bundles p5 2.x, amCharts 4 and Bootstrap 4 from npm (no CDN tags). p5's Friendly Error
   System is compiled out via `IS_MINIFIED` in `vite.config.js`. p5 2.x silently draws white for

@@ -95,6 +95,8 @@ const defaults = {
     foishMode: 'hybrid',
     /** Ticks between two thinks of a foish brain (hybrid and brain modes); it keeps its last decision in between */
     foishThinkInterval: 5,
+    /** Shoaks look and think every N ticks and keep their last decision in between; 1 = every tick */
+    shoakThinkInterval: 1,
 }
 
 /** @typedef {typeof defaults} Params */
@@ -177,6 +179,8 @@ export const paramSpecs = Object.freeze({
     shoakNostrilDistance: {group: 'Shoaks', label: 'Nostril distance', unit: 'px', min: 0, max: 150, step: 10,
         advanced: true, requires: {shoakSmell: true}},
 
+    shoakThinkInterval: {group: 'Shoak brain', label: 'Think every', unit: 'ticks', min: 1, max: 10, step: 1,
+        help: 'A shoak keeps its last speed and turn in between. Higher is cheaper (more shoaks) but reacts later.'},
     shoakConvLayers: {group: 'Shoak brain', label: 'Conv layers', min: 1, max: 3, step: 1,
         help: 'Each layer widens the patterns the eye picks up by 2 rays.'},
     shoakConvKernels: {group: 'Shoak brain', label: 'Kernels per conv layer', min: 1, max: 30, step: 1,

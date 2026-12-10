@@ -90,6 +90,10 @@ finishes it.
   100-brain tick barely moves. The rest is conv maths (task 12).
 - [ ] **12. Batched brain evaluation** and a "think every N ticks" option.
   _Done when:_ 500 brains under 16 ms per tick.
+  Think interval done: `shoakThinkInterval` (default 1, unchanged runs). 500 brains with 500 foishes: 82 ms
+  thinking every tick, 24 ms every 4, 19 ms every 5, 14 ms every 8. Batching left out: every brain has its own
+  weights, so evaluating them together shares no work in plain JS (it would pay on a GPU). What is left at 500
+  brains: conv maths (~25%), breeding (roulette `select` recomputes every fitness per birth, ~15%), quadtree.
 - [ ] **13. Render profiling.** `yarn bench` only times `world.step`. Measure draw time against step time in
   the browser at 200, 2,000 and 10,000 agents.
   _Done when:_ the numbers are in the bench output or the learning report. They decide whether the renderer
