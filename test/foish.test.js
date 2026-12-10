@@ -123,3 +123,15 @@ describe('Foish modes', () => {
         })
     }
 })
+
+describe('Foish fitness', () => {
+    it('is linear in score (age): twice as old, twice as likely to breed under roulette', () => {
+        const foish = firstFoish(newWorld('hybrid'))
+        foish.score = 100
+        const f100 = foish.fitness()
+        foish.score = 200
+
+        assert.strictEqual(f100, 100)
+        assert.strictEqual(foish.fitness(), 2 * f100)
+    })
+})
