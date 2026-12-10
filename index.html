@@ -144,6 +144,17 @@
         <div class="d-flex">
             <div class="d-flex flex-column flex-fill mr-4">
                 <div class="form-group">
+                    <label for="foish-mode-select">Foish mode</label>
+                    <select id="foish-mode-select" class="custom-select">
+                        <option value="flock">Flock: boids only, no brain</option>
+                        <option value="hybrid">Hybrid: the brain tunes the flocking and adds a steer</option>
+                        <option value="brain">Brain: the brain alone steers</option>
+                    </select>
+                    <small class="form-text text-muted">
+                        Each mode has its own brain, so changing it restarts the simulation.
+                    </small>
+                </div>
+                <div class="form-group">
                     <label for="foish-population-slider">
                         Foish population (<span class="foish-population-current">5</span>)
                     </label>
@@ -192,8 +203,8 @@
                     <label for="foish-resolution-slider">
                         Foish resolution (<span class="foish-resolution-current">0.5</span>)
                     </label>
-                    <input id="foish-resolution-slider" class="custom-range" type="range" min="0.5" max="2"
-                           step="0.5" value="0.5"/>
+                    <input id="foish-resolution-slider" class="custom-range" type="range" min="0.05" max="1"
+                           step="0.05" value="0.1"/>
                     <small class="form-text text-muted">
                         Number of ray for each degree of the foishes' FOV.<br>
                         Increasing this value improves the quality of the foishes' sight.

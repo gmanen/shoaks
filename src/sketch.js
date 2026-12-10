@@ -240,6 +240,13 @@ function refreshChart(toChart) {
         init()
     })
 
+    const foishModeSelect = document.getElementById('foish-mode-select')
+    foishModeSelect.value = settings.foishMode
+    foishModeSelect.addEventListener('change', (event) => {
+        setParameter('foishMode', event.target.value)
+        init()
+    })
+
     for (const slider of sliders) {
         const currentValue = settings[slider.variableName]
 

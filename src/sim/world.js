@@ -193,13 +193,19 @@ export default class World {
             shoak.think(shoak.id === trackedShoakId)
         }
 
-        for (const foish of this.school.population()) {
-            foish.school()
-            foish.bounce(padding, width - padding, padding, height - padding)
+        const {foishMode} = this.params
 
-            if (this.params.foishBrains) {
+        for (const foish of this.school.population()) {
+            // think() first: in hybrid mode it sets the flock weights that school() uses this tick.
+            if (foishMode !== 'flock') {
                 foish.think()
             }
+
+            if (foishMode !== 'brain') {
+                foish.school()
+            }
+
+            foish.bounce(padding, width - padding, padding, height - padding)
         }
 
         // Done on the population instead of on every individual because it handles dying individuals and storing their data for later selection

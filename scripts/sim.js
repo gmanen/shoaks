@@ -102,6 +102,7 @@ for (const seed of seeds) {
     }
 
     const shoakGenerations = world.history.filter(g => g.species === 'shoak')
+    const foishGenerations = world.history.filter(g => g.species === 'foish')
     const summary = {
         seed,
         ticks,
@@ -116,6 +117,9 @@ for (const seed of seeds) {
         reacquireRateLast10: meanFinite(shoakGenerations.slice(-10).map(g => g.reacquireRate)),
         blindShareLast10: meanFinite(shoakGenerations.slice(-10).map(g => g.blindShare)),
         meanBlindTurnSDLast10: meanFinite(shoakGenerations.slice(-10).map(g => g.meanBlindTurnSD)),
+        foishGenerations: foishGenerations.length,
+        meanFoishLifespanFirst5: mean(foishGenerations.slice(0, 5).map(g => g.meanLifespan)),
+        meanFoishLifespanLast5: mean(foishGenerations.slice(-5).map(g => g.meanLifespan)),
         aliveShoaks: world.frenzy.population().length,
         aliveFoishes: world.school.population().length,
         // The last cohort's brains, dropped out of sight of a few foishes (see scripts/lib/probe.js)
