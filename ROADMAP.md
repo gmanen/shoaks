@@ -40,6 +40,9 @@ finishes it.
   _Done when:_ while blind, the turn output of evolved shoaks varies over time (its standard deviation over
   blind stretches is above zero, not a fixed circle); and on 3 seeds, same ticks, time to reacquire is
   lower with `shoakMemory=true` than without, shown in the PR with `yarn report`.
+  _Status (Dec 10):_ inputs, stats and `yarn sim --probe` are in; evolved shoaks do vary their blind turn, but on 5
+  seeds they find unseen prey no faster. Blind spells nearly always end in a sighting in today's world, so the GA
+  gets no reward for searching. Open until a change (environment, fitness or RL) makes searching pay.
 - [ ] **7. Smell, as two nostrils.** Keep a coarse foish-density grid (cells of about 50 px, rebuilt each tick
   from the foish positions) and sample it at two points ahead of the head, slightly left and right. The two
   values are extra brain inputs; their difference is a gradient to follow, as a real shark does. Behind a
@@ -47,6 +50,9 @@ finishes it.
   is measured on top of memory.
   _Done when:_ the grid and nostril sampling have unit tests; on 3 seeds, time to reacquire and mean shoak
   score are better with `shoakSmell=true` than without; and `yarn bench` tick time rises by less than 5%.
+  _Status (Dec 10):_ grid, nostrils and tests are in (inputs: strength and left/right contrast, 600 px range). A
+  hand-written smell follower finds 91% of unseen prey against 56% going straight, but evolved shoaks don't learn to
+  use it yet (same reason as task 6). Grid rebuild costs 0.11 ms per tick.
 - [ ] **8. Settings audit.** Go through every control on the page and every entry in `src/sim/params.js`:
   does it work, does it still matter, and what should replace or join it. Known suspects:
   `shoakNNComplexity`, `shoakNNSize` and their foish twins are read nowhere since the brain shape became

@@ -60,6 +60,24 @@ const cases = [
             return () => { world.qtree.query(circle, {types: ['foish']}) }
         },
     },
+    {
+        name: 'scent.rebuild (150 foishes)',
+        opsPerSample: 500,
+        setup: () => {
+            const world = new World({frenzySize: 30, shoakSmell: true}, {seed: 1})
+            const scent = /** @type {import('../src/sim/scent.js').default} */ (world.scent)
+            return () => { scent.rebuild(world.school.population()) }
+        },
+    },
+    {
+        name: 'world.step (30 shoak brains, memory + smell)',
+        opsPerSample: 5,
+        setup: () => {
+            const world = new World({frenzySize: 30, shoakMemory: true, shoakSmell: true}, {seed: 1})
+            for (let i = 0; i < 20; i++) world.step()
+            return () => { world.step() }
+        },
+    },
     ...[30, 100, 300].map(frenzySize => ({
         name: `world.step (${frenzySize} shoak brains, ${frenzySize * 5} foishes)`,
         opsPerSample: frenzySize >= 300 ? 1 : 5,

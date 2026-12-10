@@ -6,6 +6,7 @@
  *   yarn sim --seed 42 --ticks 20000 --out runs/baseline.json --param frenzySize=50
  *   yarn sim --seeds 1,2,3 --ticks 5000          # several seeds, one summary line each
  *   yarn sim --ticks 500 --check                  # CI smoke test: fail on NaN or exceptions
+ *   yarn sim --seeds 1,2,3 --ticks 70000 --probe  # also time how fast the last cohort finds unseen prey
  *
  * Same seed + same params + same code = same numbers, bit for bit.
  */
@@ -14,6 +15,7 @@ import {mkdirSync, writeFileSync} from 'node:fs'
 import {dirname} from 'node:path'
 import World from '../src/sim/world.js'
 import {resolveParams} from '../src/sim/params.js'
+import {searchProbe} from './lib/probe.js'
 
 const {values} = parseArgs({
     options: {
@@ -23,13 +25,14 @@ const {values} = parseArgs({
         param: {type: 'string', multiple: true, default: []},
         out: {type: 'string'},
         check: {type: 'boolean', default: false},
+        probe: {type: 'boolean', default: false},
         quiet: {type: 'boolean', default: false},
         help: {type: 'boolean', short: 'h', default: false},
     },
 })
 
 if (values.help) {
-    console.log('Usage: yarn sim [--seed N | --seeds a,b,c] [--ticks N] [--param name=value]... [--out file.json] [--check] [--quiet]')
+    console.log('Usage: yarn sim [--seed N | --seeds a,b,c] [--ticks N] [--param name=value]... [--out file.json] [--check] [--probe] [--quiet]')
     process.exit(0)
 }
 
@@ -68,6 +71,15 @@ const brainIsFinite = (brain) => {
 /** @param {number[]} values */
 const mean = (values) => values.length ? values.reduce((a, b) => a + b, 0) / values.length : 0
 
+/** @param {(number | undefined)[]} values mean of the finite ones, rounded for the summary line */
+const meanFinite = (values) => {
+    const finite = /** @type {number[]} */ (values.filter(v => Number.isFinite(v)))
+    return finite.length ? Number(mean(finite).toFixed(4)) : null
+}
+
+/** @param {Record<string, number>} object */
+const roundAll = (object) => Object.fromEntries(Object.entries(object).map(([k, v]) => [k, Number(v.toFixed(4))]))
+
 const runs = []
 
 for (const seed of seeds) {
@@ -100,11 +112,22 @@ for (const seed of seeds) {
         meanScoreFirst5: mean(shoakGenerations.slice(0, 5).map(g => g.meanScore)),
         meanBestScoreLast5: mean(shoakGenerations.slice(-5).map(g => g.bestScore)),
         meanScoreLast5: mean(shoakGenerations.slice(-5).map(g => g.meanScore)),
+        // Blind-search stats over the last 10 cohorts (see GenerationStats in src/sim/world.js)
+        meanReacquireTicksLast10: meanFinite(shoakGenerations.slice(-10).map(g => g.meanReacquireTicks)),
+        reacquireRateLast10: meanFinite(shoakGenerations.slice(-10).map(g => g.reacquireRate)),
+        blindShareLast10: meanFinite(shoakGenerations.slice(-10).map(g => g.blindShare)),
+        meanBlindTurnSDLast10: meanFinite(shoakGenerations.slice(-10).map(g => g.meanBlindTurnSD)),
         foishGenerations: foishGenerations.length,
         meanFoishLifespanFirst5: mean(foishGenerations.slice(0, 5).map(g => g.meanLifespan)),
         meanFoishLifespanLast5: mean(foishGenerations.slice(-5).map(g => g.meanLifespan)),
         aliveShoaks: world.frenzy.population().length,
         aliveFoishes: world.school.population().length,
+        // The last cohort's brains, dropped out of sight of a few foishes (see scripts/lib/probe.js)
+        ...(values.probe ? {searchProbe: roundAll(searchProbe(
+            world.frenzy.graveyard.corpses.slice(-params.frenzySize).map((/** @type {any} */ c) => c.brain),
+            params,
+            {seed}
+        ))} : {}),
     }
 
     if (!values.quiet) {

@@ -25,6 +25,10 @@
  * @property {number} medianScore
  * @property {number} meanFitness mean fitness (score × spinning factor)
  * @property {number} meanLifespan in ticks
+ * @property {number | null} [meanReacquireTicks] shoaks only, see src/sim/world.js
+ * @property {number | null} [reacquireRate] shoaks only
+ * @property {number | null} [blindShare] shoaks only
+ * @property {number | null} [meanBlindTurnSD] shoaks only
  */
 
 /**
@@ -37,6 +41,11 @@
  * @property {number} allTimeBestScore
  * @property {number} meanBestScoreLast5
  * @property {number} meanScoreLast5
+ * @property {number | null} [meanReacquireTicksLast10]
+ * @property {number | null} [reacquireRateLast10]
+ * @property {number | null} [blindShareLast10]
+ * @property {number | null} [meanBlindTurnSDLast10]
+ * @property {import('./probe.js').ProbeResult} [searchProbe] with `yarn sim --probe`
  * @property {GenerationStats[]} generations
  */
 
@@ -70,6 +79,10 @@ export const METRICS = {
         {key: 'medianScore', title: 'Median score', description: 'Half the generation scored less than this.'},
         {key: 'meanFitness', title: 'Mean fitness', description: 'Score × spinning factor: the score, scaled down to as little as a tenth for a shoak whose turn barely varies.'},
         {key: 'meanLifespan', title: 'Mean lifespan (ticks)', description: 'How long shoaks lived before starving.'},
+        {key: 'meanReacquireTicks', title: 'Time to reacquire (ticks)', description: 'Mean length of a stretch of seeing no foish for 10 ticks or more; a stretch that ended in death counts until death. Lower is better.'},
+        {key: 'reacquireRate', title: 'Share of blind stretches that found prey', description: 'Share of those stretches that ended with a foish in sight rather than in death. Higher is better.'},
+        {key: 'blindShare', title: 'Share of life spent blind', description: 'Fraction of the ticks in which a shoak saw no foish at all. Lower is better.'},
+        {key: 'meanBlindTurnSD', title: 'Turn SD while blind (rad)', description: 'How much the turn varies while a shoak sees nothing. 0 means a blind shoak always turns the same way: it circles.'},
     ],
     foish: [
         {key: 'meanLifespan', title: 'Mean lifespan (ticks)', description: 'How long foishes survived.'},
@@ -352,6 +365,10 @@ const summaryTable = (file) => {
         ['all-time best score', run => run.allTimeBestScore],
         ['best score, last 5 gens', run => run.meanBestScoreLast5],
         ['mean score, last 5 gens', run => run.meanScoreLast5],
+        ['time to reacquire, last 10 gens', run => run.meanReacquireTicksLast10 ?? NaN],
+        ['blind stretches that found prey, last 10 gens', run => run.reacquireRateLast10 ?? NaN],
+        ['probe: share that found unseen prey', run => run.searchProbe?.foundShare ?? NaN],
+        ['probe: ticks to find', run => run.searchProbe?.meanTicksToFind ?? NaN],
     ]
     /** @param {number} v */
     const cell = (v) => `<td>${Number.isFinite(v) ? formatNumber(v) : ''}</td>`

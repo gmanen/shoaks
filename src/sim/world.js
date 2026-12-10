@@ -4,6 +4,8 @@ import Population from '../evolution/population.js'
 import {Point, Quadtree} from '../quadtree/quadtree.js'
 import {setSeed} from '../core/random.js'
 import {resolveParams} from './params.js'
+import ScentGrid from './scent.js'
+import {LOST_SIGHT_TICKS} from '../motile/shoak.js'
 
 /**
  * @typedef {object} GenerationStats
@@ -20,7 +22,55 @@ import {resolveParams} from './params.js'
  * @property {number} medianScore
  * @property {number} meanFitness
  * @property {number} meanLifespan in ticks
+ * @property {number} [meanReacquireTicks] shoaks only, "time to reacquire": mean length of the blind stretches
+ *   (seeing no foish for at least LOST_SIGHT_TICKS), pooled over the cohort. A stretch that ended in death
+ *   counts until death: leaving it out would reward the shoaks that never find prey again.
+ * @property {number} [reacquireRate] shoaks only: share of those blind stretches that ended with a foish in sight
+ * @property {number} [blindShare] shoaks only: share of the cohort's ticks spent seeing no foish
+ * @property {number} [meanBlindTurnSD] shoaks only: mean over shoaks of the SD of the turn (radians) while blind;
+ *   0 means a blind shoak always turns the same way, i.e. it circles
  */
+
+/**
+ * How shoaks of a cohort cope with seeing nothing. See GenerationStats.
+ * @param {any[]} shoaks
+ */
+const blindStats = (shoaks) => {
+    let reacquisitions = 0
+    let reacquireTicks = 0
+    let diedBlind = 0
+    let diedBlindTicks = 0
+    let blindTicks = 0
+    let lifeTicks = 0
+    let turnSDSum = 0
+    let turnSDCount = 0
+
+    for (const shoak of shoaks) {
+        reacquisitions += shoak.reacquisitions
+        reacquireTicks += shoak.reacquireTicks
+
+        if (shoak.blindTicks >= LOST_SIGHT_TICKS) {
+            diedBlind++
+            diedBlindTicks += shoak.blindTicks
+        }
+        blindTicks += shoak.blindTotal
+        lifeTicks += shoak.currentAge
+
+        if (shoak.blindTotal > 1) {
+            // Population variance from the running sums: E[x²] - E[x]², clamped at 0 against rounding.
+            const meanTurn = shoak.blindTurnSum / shoak.blindTotal
+            turnSDSum += Math.sqrt(Math.max(0, shoak.blindTurnSquares / shoak.blindTotal - meanTurn * meanTurn))
+            turnSDCount++
+        }
+    }
+
+    return {
+        meanReacquireTicks: reacquisitions + diedBlind ? (reacquireTicks + diedBlindTicks) / (reacquisitions + diedBlind) : NaN,
+        reacquireRate: reacquisitions + diedBlind ? reacquisitions / (reacquisitions + diedBlind) : NaN,
+        blindShare: lifeTicks ? blindTicks / lifeTicks : NaN,
+        meanBlindTurnSD: turnSDCount ? turnSDSum / turnSDCount : NaN,
+    }
+}
 
 /**
  * The whole simulation state and its update rule, with no rendering and no browser APIs.
@@ -79,6 +129,11 @@ export default class World {
         for (const foish of this.school.populate()) {
             this.insert(foish, 'foish')
         }
+
+        /** Foish density for shoak smell, rebuilt every tick; null when smell is off, so it costs nothing */
+        this.scent = this.params.shoakSmell
+            ? new ScentGrid(this.params.width, this.params.height, this.params.shoakSmellCellSize, this.params.shoakSmellRadius)
+            : null
     }
 
     /**
@@ -120,6 +175,10 @@ export default class World {
 
         for (const foish of this.school.reproduce()) {
             this.insert(foish, 'foish')
+        }
+
+        if (this.scent) {
+            this.scent.rebuild(this.school.population())
         }
 
         const trackedShoakId = this.frenzy.aliveBest ? this.frenzy.aliveBest.id : null
@@ -219,6 +278,7 @@ export default class World {
             medianScore: scores.length % 2 ? scores[mid] : (scores[mid - 1] + scores[mid]) / 2,
             meanFitness: sum(corpses.map(c => c.fitness())) / corpses.length,
             meanLifespan: sum(corpses.map(c => c.currentAge)) / corpses.length,
+            ...(species === 'shoak' ? blindStats(corpses) : {}),
         })
     }
 
