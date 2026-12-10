@@ -293,8 +293,15 @@ const Foish = (world, id, brain, foishColor) => {
             if (self.brain) self.brain.mutate(mutationRate, mutationStrength)
         },
 
+        /**
+         * Fitness = score, which is the age in ticks: a foish's only job is to stay alive.
+         *
+         * No power, like shoaks since task 3. With age^4 under roulette a foish twice as old was 16 times as likely
+         * to breed, so the oldest few fathered almost every birth and the school lost its diversity. Linear keeps
+         * the pressure proportional; tournament selection only uses the ranking and is unaffected either way.
+         */
         fitness: () => {
-            return Math.pow(self.score, 4)
+            return self.score
         }
     })
 

@@ -71,7 +71,7 @@ finishes it.
   _Done when:_ the PR has a table of every setting (kept, fixed, removed, added, and why); every remaining
   control has a test or a `yarn sim --param` run showing it changes the simulation; `params.js` and the UI
   list the same settings.
-- [ ] **24. Linear foish fitness.** Task 3 dropped the `^4` for shoaks only: a foish's fitness is still its age to the
+- [x] **24. Linear foish fitness.** Task 3 dropped the `^4` for shoaks only: a foish's fitness is still its age to the
   power 4, so under roulette a foish twice as old is 16 times as likely to breed and the oldest few father almost every
   birth. Use the age (or rank-based tournament) like shoaks. Found by the settings audit.
   _Done when:_ a test pins foish fitness; the PR compares mean foish lifespan per cohort before and after on 3 seeds.
