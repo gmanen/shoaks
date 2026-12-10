@@ -85,7 +85,8 @@ const blindStats = (shoaks) => {
             diedBlindTicks += shoak.blindTicks
         }
         blindTicks += shoak.blindTotal
-        lifeTicks += shoak.currentAge
+        // Ticks it thought, not currentAge: a shoak also thinks on the tick it starves, before it would age.
+        lifeTicks += shoak.thinkTicks
 
         if (shoak.blindTotal > 1) {
             // Population variance from the running sums: E[x²] - E[x]², clamped at 0 against rounding.

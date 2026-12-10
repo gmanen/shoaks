@@ -76,26 +76,55 @@ export const canSee = (self) => ({
             return normalized
         }
 
-        const candidates = points
-            .map((point) => {
-                const dx = point.x - self.position.x
-                const dy = point.y - self.position.y
-                const relativeAngle = normalizeAngle(Math.atan2(dy, dx) - heading)
-                const radius = point.shape && point.shape.r ? point.shape.r : 0
-                const centerDistance = dist(self.position.x, self.position.y, point.x, point.y)
+        /**
+         * Radius of the smallest circle around the point's centre that holds its whole shape: the circle's own
+         * radius for a shoak, the farthest corner for a foish's triangle.
+         * @param {any} point
+         */
+        const boundingRadius = (point) => {
+            if (point.shape && point.shape.r) {
+                return point.shape.r
+            }
 
-                return {point, relativeAngle, radius, centerDistance}
-            })
-            .sort((a, b) => a.relativeAngle - b.relativeAngle)
+            let radius = 0
+            for (const vertex of Array.isArray(point.shape) ? point.shape : []) {
+                radius = Math.max(radius, dist(point.x, point.y, vertex.x, vertex.y))
+            }
 
-        const findStartIndex = (targetAngle) => {
+            return radius
+        }
+
+        const candidates = points.map((point) => {
+            const dx = point.x - self.position.x
+            const dy = point.y - self.position.y
+            const relativeAngle = normalizeAngle(Math.atan2(dy, dx) - heading)
+            const radius = boundingRadius(point)
+            const centerDistance = dist(self.position.x, self.position.y, point.x, point.y)
+
+            return {point, relativeAngle, radius, centerDistance}
+        })
+
+        /**
+         * Which rays can hit which candidate. A disc of radius r whose centre is d away looks
+         * 2 asin(r / d) wide (the two tangents from the eye), so any ray within asin(r / d) of its centre's
+         * angle can cross it, and a close shoak covers many rays. When the eye is inside the disc, every ray
+         * can. Rays closer than half a ray step are always tried too, as before: then a thing that falls
+         * between two rays is still tested against the nearest one (the intersection test decides if it hits).
+         *
+         * The angles live on a circle, so a candidate near the back (relative angle close to +-180 degrees) can
+         * reach rays on both sides of the seam: its angle is also tried shifted by +-360 degrees.
+         * @type {{point: any, radius: number, centerDistance: number}[][]}
+         */
+        const raysCandidates = rayOffsets.map(() => [])
+
+        const firstRayFrom = (angle) => {
             let low = 0
-            let high = candidates.length
+            let high = rayOffsets.length
 
             while (low < high) {
                 const mid = (low + high) >> 1
 
-                if (candidates[mid].relativeAngle < targetAngle) {
+                if (rayOffsets[mid] < angle) {
                     low = mid + 1
                 } else {
                     high = mid
@@ -103,6 +132,23 @@ export const canSee = (self) => ({
             }
 
             return low
+        }
+
+        for (const candidate of candidates) {
+            const {relativeAngle, radius, centerDistance} = candidate
+            const halfWidth = radius >= centerDistance ? Math.PI : Math.asin(radius / centerDistance)
+            const reach = Math.max(halfWidth, angleDelta)
+
+            for (const shift of [-2 * Math.PI, 0, 2 * Math.PI]) {
+                const center = relativeAngle + shift
+
+                for (let i = firstRayFrom(center - reach); i < rayOffsets.length && rayOffsets[i] <= center + reach; i++) {
+                    // A disc so wide it reaches a ray from both sides of the seam is listed once.
+                    if (raysCandidates[i][raysCandidates[i].length - 1] !== candidate) {
+                        raysCandidates[i].push(candidate)
+                    }
+                }
+            }
         }
 
         for (let i = 0; i < rayVectors.length; i++) {
@@ -118,14 +164,7 @@ export const canSee = (self) => ({
             let intersectingType = null
             let hasHit = false
 
-            const rayAngle = rayOffsets[i]
-            const minAngle = rayAngle - angleDelta
-            const maxAngle = rayAngle + angleDelta
-            const startIndex = findStartIndex(minAngle)
-
-            for (let idx = startIndex; idx < candidates.length && candidates[idx].relativeAngle <= maxAngle; idx++) {
-                const {point, radius, centerDistance} = candidates[idx]
-
+            for (const {point, radius, centerDistance} of raysCandidates[i]) {
                 if (centerDistance - radius > self.sightRadius || centerDistance - radius >= closest) {
                     continue
                 }
