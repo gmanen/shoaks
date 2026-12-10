@@ -64,8 +64,18 @@ const cases = [
         name: `world.step (${frenzySize} shoak brains, ${frenzySize * 5} foishes)`,
         opsPerSample: frenzySize >= 300 ? 1 : 5,
         setup: () => {
-            const world = new World({frenzySize}, {seed: 1})
+            // Flocking foishes, so these lines keep measuring the shoak brains against the saved baseline.
+            const world = new World({frenzySize, foishMode: 'flock'}, {seed: 1})
             for (let i = 0; i < 20; i++) world.step() // warm up past the first frames
+            return () => { world.step() }
+        },
+    })),
+    ...['hybrid', 'brain'].map(foishMode => ({
+        name: `world.step (30 shoak brains, 150 ${foishMode} foishes)`,
+        opsPerSample: 5,
+        setup: () => {
+            const world = new World({frenzySize: 30, foishMode}, {seed: 1})
+            for (let i = 0; i < 20; i++) world.step()
             return () => { world.step() }
         },
     })),

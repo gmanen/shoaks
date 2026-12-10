@@ -24,7 +24,7 @@ init scale, what this gradient is, why this selection scheme), not the syntax.
 | `yarn test` | Node test runner, every `test/**/*.test.js` |
 | `yarn sim --seed 42 --ticks 20000` | Headless seeded run, prints a JSON summary per seed |
 | `yarn sim --seeds 1,2,3 --ticks 5000 --out runs/x.json` | Several seeds, full per-generation stats to a file |
-| `yarn sim --param frenzySize=100 --param foishBrains=true` | Override any param from `src/sim/params.js` |
+| `yarn sim --param frenzySize=100 --param foishMode=brain` | Override any param from `src/sim/params.js` |
 | `yarn sim --ticks 1500 --check` | Smoke test used in CI: fails on exceptions or non-finite weights |
 | `yarn report runs/before.json runs/after.json` | Static HTML page of per-generation curves (`runs/report.html`); no files = every `runs/*.json`, `--smooth N` for a trailing mean |
 | `yarn bench` | Benchmarks, compared against `bench/baseline.json` (`--save` to update, `--filter` to select) |
@@ -56,7 +56,9 @@ One `World.step()` (src/sim/world.js) is one frame:
 2. Living populations may reproduce to refill empty slots.
 3. Each shoak eats foishes it touches, bounces off walls, and `think()`s: `see()` casts rays through the
    quadtree, the brain maps distances (+ hunger) to speed and turn, and it steers.
-4. Each foish flocks (align, cohesion, separation) and, if `params.foishBrains`, thinks.
+4. Each foish moves by `params.foishMode`: `flock` flocks only (align, cohesion, separation); `hybrid` (default)
+   flocks with weights its brain sets, plus one brain steer; `brain` steers by its brain alone. Brains think every
+   `foishThinkInterval` ticks.
 5. Hunger removes starved shoaks; everyone ages; positions update and the quadtree is moved.
 
 Agents are plain objects built by factory functions (`Shoak(world, id, brain, color)`) and mixins

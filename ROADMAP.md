@@ -18,7 +18,7 @@ finishes it.
   _Done when:_ mean shoak score rises over 50 generations on 5 seeds (`yarn sim`). Depends on 1 and 2.
 - [x] **4. Audit CNN layers** (shapes, known inputs, init scale).
   _Done when:_ layer tests against hand-computed outputs pass.
-- [ ] **5. Foish brains, with a `foishMode` parameter** replacing `params.foishBrains`. Each mode needs a
+- [x] **5. Foish brains, with a `foishMode` parameter** replacing `params.foishBrains`. Each mode needs a
   different brain shape, so changing it resets the world (the UI reinitialises, like a slider change).
     - `flock`: today's behaviour, flocking only. The baseline.
     - `hybrid` (default): the brain sees what the foish sees and outputs the weights of the three flock forces
