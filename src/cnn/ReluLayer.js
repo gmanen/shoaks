@@ -13,16 +13,14 @@ export default class ReluLayer extends Layer {
 
     feedForward(input) {
         this.input = input
-        this.output.zeroValues()
 
-        for (let d = 0; d < this.output.depth; d++) {
-            for (let h = 0; h < this.output.height; h++) {
-                for (let w = 0; w < this.output.width; w++) {
-                    if (input.data[d][h][w] > 0) {
-                        this.output.data[d][h][w] = input.data[d][h][w]
-                    }
-                }
-            }
+        // max(0, x) over the flat values; the shapes match, so index i is the same number in both volumes.
+        const inputValues = input.values
+        const outputValues = this.output.values
+
+        for (let i = 0; i < outputValues.length; i++) {
+            const value = inputValues[i]
+            outputValues[i] = value > 0 ? value : 0
         }
 
         return this.output

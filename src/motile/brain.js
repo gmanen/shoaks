@@ -123,7 +123,7 @@ export default class Brain {
             for (let i = 0; i < childLayer.weights.length; i++) {
                 if (random() < 0.5) {
                     childLayer.weights[i] = otherLayer.weights[i].clone()
-                    childLayer.biases.data[0][0][i] = otherLayer.biases.data[0][0][i]
+                    childLayer.biases.values[i] = otherLayer.biases.values[i]
                 }
             }
         }
@@ -194,12 +194,8 @@ export default class Brain {
         for (let weightIndex = 0; weightIndex < weightVolumes.length; weightIndex++) {
             const volume = new Volume(weightVolumes[weightIndex].width, weightVolumes[weightIndex].height, weightVolumes[weightIndex].depth)
 
-            for (const plane of volume.data) {
-                for (const row of plane) {
-                    for (let w = 0; w < row.length; w++) {
-                        row[w] *= Math.SQRT2
-                    }
-                }
+            for (let i = 0; i < volume.values.length; i++) {
+                volume.values[i] *= Math.SQRT2
             }
 
             layer.weights[weightIndex] = volume
@@ -211,13 +207,10 @@ export default class Brain {
     mutateVolume(volume, rate, strength = 1) {
         const sqrtNbWeights = Math.sqrt(volume.width * volume.height * volume.depth)
 
-        for (let d = 0; d < volume.depth; d++) {
-            for (let h = 0; h < volume.height; h++) {
-                for (let w = 0; w < volume.width; w++) {
-                    if (random() < rate) {
-                        volume.data[d][h][w] += randomGaussian(0, strength / sqrtNbWeights)
-                    }
-                }
+        // Same draw order as the old nested d, h, w loops, so seeded runs are unchanged.
+        for (let i = 0; i < volume.values.length; i++) {
+            if (random() < rate) {
+                volume.values[i] += randomGaussian(0, strength / sqrtNbWeights)
             }
         }
     }

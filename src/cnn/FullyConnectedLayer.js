@@ -36,16 +36,19 @@ export default class FullyConnectedLayer extends Layer {
         this.inputVolume = input instanceof Volume ? input : null
 
         const flattenedInput = this.getFlattenedInput()
+        const outputValues = this.output.values
+        const biases = this.biases.values
 
+        // output[n] = bias[n] + sum over i of input[i] * weight[n][i]: one dot product per neuron.
         for (let n = 0; n < this.nbNeurons; n++) {
-            const weights = this.weights[n].data[0][0]
-            let sum = this.biases.data[0][0][n]
+            const weights = this.weights[n].values
+            let sum = biases[n]
 
             for (let i = 0; i < flattenedInput.length; i++) {
                 sum += flattenedInput[i] * weights[i]
             }
 
-            this.output.data[0][0][n] = sum
+            outputValues[n] = sum
         }
 
         return this.output
@@ -94,6 +97,11 @@ export default class FullyConnectedLayer extends Layer {
 
         if (this.input instanceof Float64Array) {
             return this.input
+        }
+
+        // A Volume's flat values are already in flatten order (depth, then height, then width): no copy.
+        if (this.input instanceof Volume) {
+            return this.input.values
         }
 
         if (this.flattenedInput.length !== this.inputSize) {

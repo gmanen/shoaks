@@ -50,19 +50,40 @@ export default class Convolution1DLayer extends Layer {
 
         this.input = input
 
-        for (let step = 0, offset = -this.padding; offset + this.kernelSize <= input.width + this.padding; step++, offset += this.stride) {
+        // Flat index arithmetic (see Volume): with height 1, value (w, d) of a volume sits at d * width + w.
+        // A kernel's weights are a [kernelSize x 1 x inputDepth] volume, so tap k of input channel d is at
+        // d * kernelSize + k.
+        //
+        // The sum is accumulated in the same order as the nested version (tap outer, channel inner). Floating
+        // point addition is not associative, so another order would change the last bits of the outputs, and
+        // a seeded run would no longer reproduce older runs exactly.
+        const inputValues = input.values
+        const inputWidth = input.width
+        const inputDepth = input.depth
+        const kernelSize = this.kernelSize
+        const outputWidth = this.output.width
+        const outputValues = this.output.values
+        const biases = this.biases.values
+
+        for (let step = 0, offset = -this.padding; offset + kernelSize <= inputWidth + this.padding; step++, offset += this.stride) {
             for (let kernelIndex = 0; kernelIndex < this.nbKernels; kernelIndex++) {
-                this.output.data[kernelIndex][0][step] = this.biases.data[0][0][kernelIndex]
+                const weights = this.weights[kernelIndex].values
+                let sum = biases[kernelIndex]
 
-                for (let kernelSizeIndex = 0; kernelSizeIndex < this.kernelSize; kernelSizeIndex++) {
-                    const inputWidthOffset = offset + kernelSizeIndex
+                for (let k = 0; k < kernelSize; k++) {
+                    const inputWidthOffset = offset + k
 
-                    for (let inputDepthIndex = 0; inputDepthIndex < input.depth; inputDepthIndex++) {
-                        if (inputWidthOffset >= 0 && inputWidthOffset < input.width) {
-                            this.output.data[kernelIndex][0][step] += input.data[inputDepthIndex][0][inputWidthOffset] * this.weights[kernelIndex].data[inputDepthIndex][0][kernelSizeIndex]
-                        }
+                    // Padding: positions outside the input count as 0, so they add nothing.
+                    if (inputWidthOffset < 0 || inputWidthOffset >= inputWidth) {
+                        continue
+                    }
+
+                    for (let d = 0; d < inputDepth; d++) {
+                        sum += inputValues[d * inputWidth + inputWidthOffset] * weights[d * kernelSize + k]
                     }
                 }
+
+                outputValues[kernelIndex * outputWidth + step] = sum
             }
         }
 
