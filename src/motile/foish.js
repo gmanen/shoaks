@@ -247,10 +247,8 @@ const Foish = (world, id, brain, foishColor) => {
          */
         think: () => {
             if ((self.currentAge + self.thinkPhase) % thinkInterval === 0) {
-                // The foish channel first: see() rewrites debugDraw, and the shoak rays are the ones worth drawing.
-                const foishSight = self.see(world.qtree, ['foish'])
-                const shoakSight = self.see(world.qtree, ['shoak'], self.sight)
-                const result = self.brain.evaluate([shoakSight, foishSight])
+                // [shoak, foish] channels; with params.sightOcclusion a shoak behind a schoolmate is hidden.
+                const result = self.brain.evaluate(self.seeChannels(world.qtree, ['shoak', 'foish'], params.sightOcclusion, self.sight))
                 const steer = mode === 'hybrid' ? 3 : 0
 
                 if (mode === 'hybrid') {

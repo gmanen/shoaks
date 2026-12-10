@@ -19,6 +19,13 @@ const getShoakRadius = self => {
  * depends on the params, so a run cannot switch memory or smell on halfway.
  * @param {import('../sim/params.js').Params} params
  */
+/**
+ * What a shoak's eye tells apart, one conv input channel each: foishes always, other shoaks with
+ * params.shoakSeesShoaks. Foishes stay channel 0, so a one-channel brain reads exactly what it did before.
+ * @param {import('../sim/params.js').Params} params
+ */
+export const shoakSightChannels = params => params.shoakSeesShoaks ? ['foish', 'shoak'] : ['foish']
+
 export const extraInputCount = params => 1 + (params.shoakMemory ? 3 : 0) + (params.shoakSmell ? 2 : 0)
 
 /**
@@ -105,11 +112,12 @@ const Shoak = (world, id, brain, shoakColor) => {
     const fov = params.shoakFov
     const resolution = params.shoakResolution
     const neuralNetHistorySize = Math.max(1, Math.floor(params.shoakNNHistorySize) || 400)
+    const sightChannels = shoakSightChannels(params)
 
     if (!brain) {
         // The conv net reads the rays. Everything that is not a direction (hunger, memory, smell) goes straight
         // into the dense net as extra inputs; see extraInputCount.
-        brain = new Brain(rayCount(fov, resolution), extraInputCount(params), 2)
+        brain = new Brain(rayCount(fov, resolution), extraInputCount(params), 2, shoakSightChannels(params).length)
         brain.randomize()
         boostSenseWeights(brain, params)
     }
@@ -178,7 +186,9 @@ const Shoak = (world, id, brain, shoakColor) => {
 
     const shoakBehaviors = self => ({
         think: (shouldLogOutputs = false) => {
-            const sight = self.see(world.qtree, ['foish'], self.sight)
+            const channels = self.seeChannels(world.qtree, sightChannels, params.sightOcclusion, self.sight)
+            // The foish channel drives the blind stats: "blind" means no prey in sight, rivals or not.
+            const sight = channels[0]
             const halfFov = radians(self.fov / 2)
             const hunger = 1 - self.mass / self.maxMass
             const seesPrey = sight.some(value => value > 0)
@@ -225,7 +235,7 @@ const Shoak = (world, id, brain, shoakColor) => {
                 extras.push(self.smell[0], self.smell[1])
             }
 
-            const result = self.brain.evaluate(sight, extras)
+            const result = self.brain.evaluate(channels.length === 1 ? sight : channels, extras)
             self.lastSpeedOutput = Math.tanh(result[0])
             self.lastTurnOutput = Math.tanh(result[1])
 

@@ -55,7 +55,10 @@ One `World.step()` (src/sim/world.js) is one frame:
    generation from the graveyard.
 2. Living populations may reproduce to refill empty slots.
 3. Each shoak eats foishes it touches, bounces off walls, and `think()`s: `see()` casts rays through the
-   quadtree, the brain maps distances (+ hunger) to speed and turn, and it steers.
+   quadtree, the brain maps distances (+ hunger) to speed and turn, and it steers. Eyes have one channel per
+   kind of thing (`seeChannels`): shoaks see foishes, plus shoaks with `shoakSeesShoaks`; thinking foishes see
+   [shoak, foish]. `sightOcclusion` makes rays stop at the first hit. A disc is only tested against the ray
+   whose angular slice holds its centre, so it shows up in one ray however close it is.
 4. Each foish moves by `params.foishMode`: `flock` flocks only (align, cohesion, separation); `hybrid` (default)
    flocks with weights its brain sets, plus one brain steer; `brain` steers by its brain alone. Brains think every
    `foishThinkInterval` ticks.

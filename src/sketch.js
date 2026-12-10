@@ -247,6 +247,15 @@ function refreshChart(toChart) {
         init()
     })
 
+    for (const [elementId, name] of [['shoak-sees-shoaks', 'shoakSeesShoaks'], ['sight-occlusion', 'sightOcclusion']]) {
+        const checkbox = document.getElementById(elementId)
+        checkbox.checked = settings[name]
+        checkbox.addEventListener('change', (event) => {
+            setParameter(name, event.target.checked)
+            init()
+        })
+    }
+
     for (const slider of sliders) {
         const currentValue = settings[slider.variableName]
 

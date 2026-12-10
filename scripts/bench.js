@@ -97,6 +97,18 @@ const cases = [
             return () => { world.step() }
         },
     })),
+    ...[
+        ['shoaks see shoaks', {shoakSeesShoaks: true}],
+        ['shoaks see shoaks + occlusion', {shoakSeesShoaks: true, sightOcclusion: true}],
+    ].map(([label, params]) => ({
+        name: `world.step (30 shoak brains, 150 hybrid foishes, ${label})`,
+        opsPerSample: 5,
+        setup: () => {
+            const world = new World({frenzySize: 30, ...(/** @type {object} */ (params))}, {seed: 1})
+            for (let i = 0; i < 20; i++) world.step()
+            return () => { world.step() }
+        },
+    })),
 ]
 
 /** @param {number[]} values */
