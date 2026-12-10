@@ -4,12 +4,19 @@ import {flatten} from '../cnn/utils.js'
 import {random, randomGaussian} from '../core/random.js'
 
 export default class Brain {
-    constructor(sightInputs, additionalInputs = 0, outputs) {
+    /**
+     * @param {number} [sightInputs] rays per sight channel (the conv net's input width)
+     * @param {number} [additionalInputs] extra inputs fed straight to the dense net (hunger...)
+     * @param {number} [outputs]
+     * @param {number} [sightChannels] how many things the eye tells apart, one distance array each. A shoak has
+     *   one channel (foishes); a thinking foish has two (shoaks, foishes), stacked as the depth of the conv input.
+     */
+    constructor(sightInputs, additionalInputs = 0, outputs, sightChannels = 1) {
         this.flattenBuffer = []
 
         if (sightInputs !== undefined) {
             this.convNet = new NeuralNetwork()
-            this.convNet.addLayer('conv1d', {inputShape: [sightInputs, 1, 1], kernelSize: 3, nbKernels: 10, stride: 1})
+            this.convNet.addLayer('conv1d', {inputShape: [sightInputs, 1, sightChannels], kernelSize: 3, nbKernels: 10, stride: 1})
             this.convNet.addLayer('relu')
             this.convNet.addLayer('conv1d', {kernelSize: 3, nbKernels: 10, stride: 1})
             this.convNet.addLayer('relu')

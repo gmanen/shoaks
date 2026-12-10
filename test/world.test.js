@@ -83,7 +83,11 @@ describe('World', () => {
 describe('Params', () => {
     it('coerces numeric strings from the UI or CLI', () => {
         assert.strictEqual(resolveParams({frenzySize: '12'}).frenzySize, 12)
-        assert.strictEqual(resolveParams({foishBrains: 'true'}).foishBrains, true)
+    })
+
+    it('accepts only the listed values of a string parameter', () => {
+        assert.strictEqual(resolveParams({foishMode: 'brain'}).foishMode, 'brain')
+        assert.throws(() => resolveParams({foishMode: 'brian'}), /must be one of flock, hybrid, brain/)
     })
 
     it('rejects unknown names and non-numeric values', () => {

@@ -40,14 +40,32 @@ const defaults = {
     foishFov: 300,
     /** Rays per degree of field of view */
     shoakResolution: 1,
-    foishResolution: 1,
+    /** Foish rays per degree. 0.1 is 30 rays over 300 degrees: a 300-ray foish brain cost ~3 ms a pass */
+    foishResolution: 0.1,
 
     /** Brain outputs kept per tracked shoak for the stats chart */
     shoakNNHistorySize: 400,
 
-    /** Foish brains are switched off: foishes only flock (see roadmap) */
-    foishBrains: false,
+    /**
+     * How foishes steer. Each mode has its own brain shape, so changing it means a new world.
+     * - 'flock': boids only (separation, alignment, cohesion), no brain. The baseline.
+     * - 'hybrid': the brain sees shoaks and foishes, sets the three flock weights and adds one steer.
+     * - 'brain': the brain alone steers; does schooling emerge under shoak pressure?
+     */
+    foishMode: 'hybrid',
+    /** Ticks between two thinks of a foish brain (hybrid and brain modes); it keeps its last decision in between */
+    foishThinkInterval: 5,
 }
+
+/**
+ * Allowed values of the string parameters, so a typo on the command line fails loudly instead of silently
+ * running some other mode.
+ * @type {Partial<Record<keyof typeof defaults, readonly string[]>>}
+ */
+export const paramChoices = Object.freeze({
+    selection: ['roulette', 'tournament'],
+    foishMode: ['flock', 'hybrid', 'brain'],
+})
 
 /** @typedef {typeof defaults} Params */
 
@@ -78,6 +96,10 @@ export const resolveParams = (overrides = {}) => {
         } else if (typeof defaultValue === 'boolean') {
             resolved[key] = value === true || value === 'true' || value === 1 || value === '1'
         } else {
+            const choices = paramChoices[/** @type {keyof Params} */ (key)]
+            if (choices && !choices.includes(String(value))) {
+                throw new Error(`Parameter "${key}" must be one of ${choices.join(', ')}, got ${String(value)}`)
+            }
             resolved[key] = value
         }
     }

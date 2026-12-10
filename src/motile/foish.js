@@ -1,10 +1,40 @@
 import {motileBehaviors} from './motile.js'
-import {canSee} from './sighted.js'
+import {canSee, rayCount} from './sighted.js'
 import Brain from './brain.js'
 import {Circle} from '../quadtree/quadtree.js'
 import Vec2 from '../core/vec2.js'
 import {random} from '../core/random.js'
 import {dist, map, radians} from '../core/math.js'
+
+/** Flock force weights when no brain tunes them (flock mode, and a hybrid brain's neutral output) */
+const BASE_WEIGHTS = {separation: 1.5, align: 1, cohesion: 1}
+
+/** Brain outputs per mode: the three flock weights plus a steer (speed, turn), or just the steer */
+const BRAIN_OUTPUTS = {hybrid: 5, brain: 2}
+
+const sigmoid = x => 1 / (1 + Math.exp(-x))
+
+/**
+ * A fresh random brain shaped for `params.foishMode`.
+ *
+ * hybrid and brain: the eye has two channels, the distance to the nearest shoak and to the nearest foish along
+ * each ray, stacked as the depth of the conv input, so the first conv layer can weigh "danger here" against
+ * "friend here" at each angle. rayCount(foishFov, foishResolution) rays per channel.
+ *
+ * flock: the brain is never used, but before foish modes every foish got one anyway (foishFov rays at 1 ray per
+ * degree, 2 outputs), and its random draws are part of the seeded RNG stream. Building the same one keeps flock
+ * runs bit-identical to the runs from before, so they stay a valid baseline. The settings audit can drop it.
+ * @param {import('../sim/params.js').Params} params
+ */
+const newFoishBrain = params => {
+    const brain = params.foishMode === 'flock'
+        ? new Brain(params.foishFov, 0, 2)
+        : new Brain(rayCount(params.foishFov, params.foishResolution), 0, BRAIN_OUTPUTS[params.foishMode], 2)
+
+    brain.randomize()
+
+    return brain
+}
 
 const generatePoly = self => {
     const poly = []
@@ -20,7 +50,8 @@ const generatePoly = self => {
 }
 
 /**
- * Prey. Flocks with other foishes; scores by staying alive.
+ * Prey. Scores by staying alive. How it steers depends on `params.foishMode`: flocking only (flock), flocking
+ * tuned by its brain plus one brain steer (hybrid), or its brain alone (brain).
  * @param {import('../sim/world.js').default} world
  * @param {number} id
  * @param {Brain} [brain] inherited brain, a random one when omitted
@@ -35,10 +66,11 @@ const Foish = (world, id, brain, foishColor) => {
 
     const fov = params.foishFov
     const resolution = params.foishResolution
+    const mode = params.foishMode
+    const thinkInterval = Math.max(1, Math.floor(params.foishThinkInterval))
 
     if (!brain) {
-        brain = new Brain(fov * resolution, 0, 2)
-        brain.randomize()
+        brain = newFoishBrain(params)
     }
 
     const self = {
@@ -57,9 +89,14 @@ const Foish = (world, id, brain, foishColor) => {
         cohesionPerceptionRadius: 75,
         separationPerceptionRadius: 30,
         sightRadius: params.foishSightRadius,
-        alignWeight: 1,
-        cohesionWeight: 1,
-        separationWeight: 1.5,
+        alignWeight: BASE_WEIGHTS.align,
+        cohesionWeight: BASE_WEIGHTS.cohesion,
+        separationWeight: BASE_WEIGHTS.separation,
+        /** Desired speed and turn (radians from the heading) of the brain's steer, held between two thinks */
+        brainSpeed: baseSpeed,
+        brainTurn: 0,
+        /** Spreads the thinking over the ticks: each foish thinks when (age + phase) % interval is 0 */
+        thinkPhase: id % thinkInterval,
         flockingFov: 8 * Math.PI / 10,
         fov,
         resolution,
@@ -193,20 +230,44 @@ const Foish = (world, id, brain, foishColor) => {
             return separation
         },
 
+        /**
+         * hybrid and brain modes. Every `foishThinkInterval` ticks the brain looks and decides; in between, the
+         * foish keeps steering with its last decision (relative to its current heading). Flocking is cheap and
+         * runs every tick anyway, so a foish that thinks every 5 ticks still reacts to its neighbours at once.
+         *
+         * Outputs, from raw dense-net values r:
+         * - hybrid, r[0..2]: flock weights = base weight x 2 sigmoid(r). The factor is in (0, 2) and exactly 1
+         *   at r = 0, and a fresh brain (zero biases) that sees nothing outputs 0, so random early brains school
+         *   like flock foishes. Evolution can then turn separation up near a shoak, cohesion down, and so on.
+         * - the steer, last two values: speed = map(sigmoid(r), minSpeed..maxSpeed), turn = halfFov x tanh(r).
+         *   Also neutral at r = 0: straight ahead, at about cruising speed.
+         * The extra steer is one force among the flock's three in hybrid (limit maxForce). Alone in brain mode it
+         * gets 3 x maxForce, what the three flock forces add up to, so a brain foish can turn as hard as a
+         * flocking one: the modes then differ in who decides, not in how agile the fish is.
+         */
         think: () => {
-            const sight = self.see(world.qtree, ['shoak'], self.sight)
+            if ((self.currentAge + self.thinkPhase) % thinkInterval === 0) {
+                // The foish channel first: see() rewrites debugDraw, and the shoak rays are the ones worth drawing.
+                const foishSight = self.see(world.qtree, ['foish'])
+                const shoakSight = self.see(world.qtree, ['shoak'], self.sight)
+                const result = self.brain.evaluate([shoakSight, foishSight])
+                const steer = mode === 'hybrid' ? 3 : 0
 
-            if (sight.reduce((total, currentValue) => total + currentValue, 0)) {
-                const halfFov = radians(self.fov / 2)
-                const result = self.brain.evaluate(sight)
-                const computed = Vec2.fromAngle(self.velocity.heading(), map(Math.atan(result[0] / Math.PI), -0.5, 0.5, self.minSpeed, self.maxSpeed))
-
-                computed.rotate(map(Math.atan(result[1]) / Math.PI, -0.5, 0.5, -halfFov, halfFov))
-                self.steer(computed, 2 * self.maxForce)
-
-                if (world.debug && self.debugDraw) {
-                    self.debugDraw.desiredHeading = computed.heading()
+                if (mode === 'hybrid') {
+                    self.separationWeight = BASE_WEIGHTS.separation * 2 * sigmoid(result[0])
+                    self.alignWeight = BASE_WEIGHTS.align * 2 * sigmoid(result[1])
+                    self.cohesionWeight = BASE_WEIGHTS.cohesion * 2 * sigmoid(result[2])
                 }
+
+                self.brainSpeed = map(sigmoid(result[steer]), 0, 1, self.minSpeed, self.maxSpeed)
+                self.brainTurn = radians(self.fov / 2) * Math.tanh(result[steer + 1])
+            }
+
+            const desired = Vec2.fromAngle(self.velocity.heading() + self.brainTurn, self.brainSpeed)
+            self.steer(desired, mode === 'hybrid' ? self.maxForce : 3 * self.maxForce)
+
+            if (world.debug && self.debugDraw) {
+                self.debugDraw.desiredHeading = desired.heading()
             }
         },
 

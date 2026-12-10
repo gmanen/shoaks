@@ -90,6 +90,7 @@ for (const seed of seeds) {
     }
 
     const shoakGenerations = world.history.filter(g => g.species === 'shoak')
+    const foishGenerations = world.history.filter(g => g.species === 'foish')
     const summary = {
         seed,
         ticks,
@@ -99,6 +100,9 @@ for (const seed of seeds) {
         meanScoreFirst5: mean(shoakGenerations.slice(0, 5).map(g => g.meanScore)),
         meanBestScoreLast5: mean(shoakGenerations.slice(-5).map(g => g.bestScore)),
         meanScoreLast5: mean(shoakGenerations.slice(-5).map(g => g.meanScore)),
+        foishGenerations: foishGenerations.length,
+        meanFoishLifespanFirst5: mean(foishGenerations.slice(0, 5).map(g => g.meanLifespan)),
+        meanFoishLifespanLast5: mean(foishGenerations.slice(-5).map(g => g.meanLifespan)),
         aliveShoaks: world.frenzy.population().length,
         aliveFoishes: world.school.population().length,
     }
