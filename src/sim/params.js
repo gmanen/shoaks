@@ -44,6 +44,18 @@ const defaults = {
     foishResolution: 0.1,
 
     /**
+     * Shoaks also see other shoaks, as a second channel of their eye next to foishes (thinking foishes already
+     * see both). Changes the brain shape, so it needs a new world.
+     */
+    shoakSeesShoaks: false,
+    /**
+     * Rays stop at the first thing they hit, whatever it is: what is behind it is hidden. Off, each channel sees
+     * through everything else (a shoak behind a foish is still seen). Applies to every eye with more than one
+     * channel: thinking foishes, and shoaks with shoakSeesShoaks.
+     */
+    sightOcclusion: false,
+
+    /**
      * Short-term memory: the shoak brain also gets its previous outputs (speed, turn) and the time since it
      * last saw a foish, so its inputs keep changing while it sees nothing.
      */

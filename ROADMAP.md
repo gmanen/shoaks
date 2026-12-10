@@ -53,11 +53,20 @@ finishes it.
   _Status (Dec 10):_ grid, nostrils and tests are in (inputs: strength and left/right contrast, 600 px range). A
   hand-written smell follower finds 91% of unseen prey against 56% going straight, but evolved shoaks don't learn to
   use it yet (same reason as task 6). Grid rebuild costs 0.11 ms per tick.
+- [x] **23. Agents see everything, with sight channels.** Shoaks saw only foishes. Give them a second eye
+  channel for other shoaks (`shoakSeesShoaks`), stacked as the depth of the conv input like the colour planes
+  of an image, next to the [shoak, foish] channels thinking foishes already have. Add `sightOcclusion`: rays
+  stop at the first thing they hit, so a foish can hide behind its school. Both off by default. Record each
+  species' mean distance to its nearest neighbour per cohort, to see shoaks spread out or follow each other and
+  schools tighten or loosen. (Numbered 23 to keep the other numbers stable; it belongs before the audit.)
+  _Done when:_ both settings have tests; default runs are bit-identical to before; the PR compares off, each
+  setting and both on 3 seeds with `yarn report`, and gives the `yarn bench` tick cost.
 - [ ] **8. Settings audit.** Go through every control on the page and every entry in `src/sim/params.js`:
   does it work, does it still matter, and what should replace or join it. Known suspects:
   `shoakNNComplexity`, `shoakNNSize` and their foish twins are read nowhere since the brain shape became
   fixed, and the foish sight settings only matter once foish brains run. Remove dead settings, fix broken
-  ones, add the new parameters from tasks 3 to 7 (fitness, `foishMode`, think interval, memory, smell) and expose
+  ones, add the new parameters from tasks 3 to 7 and 23 (fitness, `foishMode`, think interval, memory, smell,
+  sight channels) and expose
   them in the UI. Best done after 3 to 7, which change the brain, sense and fitness parameters.
   _Done when:_ the PR has a table of every setting (kept, fixed, removed, added, and why); every remaining
   control has a test or a `yarn sim --param` run showing it changes the simulation; `params.js` and the UI

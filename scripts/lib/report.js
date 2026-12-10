@@ -29,6 +29,7 @@
  * @property {number | null} [reacquireRate] shoaks only
  * @property {number | null} [blindShare] shoaks only
  * @property {number | null} [meanBlindTurnSD] shoaks only
+ * @property {number | null} [meanNeighbourDistance] see src/sim/world.js
  */
 
 /**
@@ -45,6 +46,8 @@
  * @property {number | null} [reacquireRateLast10]
  * @property {number | null} [blindShareLast10]
  * @property {number | null} [meanBlindTurnSDLast10]
+ * @property {number | null} [shoakNeighbourDistanceLast10]
+ * @property {number | null} [foishNeighbourDistanceLast10]
  * @property {import('./probe.js').ProbeResult} [searchProbe] with `yarn sim --probe`
  * @property {GenerationStats[]} generations
  */
@@ -83,10 +86,12 @@ export const METRICS = {
         {key: 'reacquireRate', title: 'Share of blind stretches that found prey', description: 'Share of those stretches that ended with a foish in sight rather than in death. Higher is better.'},
         {key: 'blindShare', title: 'Share of life spent blind', description: 'Fraction of the ticks in which a shoak saw no foish at all. Lower is better.'},
         {key: 'meanBlindTurnSD', title: 'Turn SD while blind (rad)', description: 'How much the turn varies while a shoak sees nothing. 0 means a blind shoak always turns the same way: it circles.'},
+        {key: 'meanNeighbourDistance', title: 'Distance to nearest shoak (px)', description: 'Mean distance from a shoak to the nearest other shoak. Falls if shoaks learn to follow each other, rises if they learn to spread out.'},
     ],
     foish: [
         {key: 'meanLifespan', title: 'Mean lifespan (ticks)', description: 'How long foishes survived.'},
         {key: 'meanScore', title: 'Mean score', description: 'Mean score over every foish of the generation.'},
+        {key: 'meanNeighbourDistance', title: 'Distance to nearest foish (px)', description: 'Mean distance from a foish to its nearest schoolmate: lower means a tighter school.'},
     ],
 }
 
@@ -367,6 +372,8 @@ const summaryTable = (file) => {
         ['mean score, last 5 gens', run => run.meanScoreLast5],
         ['time to reacquire, last 10 gens', run => run.meanReacquireTicksLast10 ?? NaN],
         ['blind stretches that found prey, last 10 gens', run => run.reacquireRateLast10 ?? NaN],
+        ['distance to nearest shoak, last 10 gens', run => run.shoakNeighbourDistanceLast10 ?? NaN],
+        ['distance to nearest foish, last 10 gens', run => run.foishNeighbourDistanceLast10 ?? NaN],
         ['probe: share that found unseen prey', run => run.searchProbe?.foundShare ?? NaN],
         ['probe: ticks to find', run => run.searchProbe?.meanTicksToFind ?? NaN],
     ]

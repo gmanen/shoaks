@@ -27,9 +27,40 @@ import {LOST_SIGHT_TICKS} from '../motile/shoak.js'
  *   counts until death: leaving it out would reward the shoaks that never find prey again.
  * @property {number} [reacquireRate] shoaks only: share of those blind stretches that ended with a foish in sight
  * @property {number} [blindShare] shoaks only: share of the cohort's ticks spent seeing no foish
+ * @property {number} [meanNeighbourDistance] mean distance (px) from an individual to the nearest living member of its
+ *   own species, pooled over the cohort's ticks: low when they bunch up (a tight school, shoaks following each
+ *   other), high when they spread out. NaN when no one ever had company.
  * @property {number} [meanBlindTurnSD] shoaks only: mean over shoaks of the SD of the turn (radians) while blind;
  *   0 means a blind shoak always turns the same way, i.e. it circles
  */
+
+/**
+ * Add each individual's distance to its nearest same-species neighbour to its running total. Brute force over
+ * every pair: 30 shoaks are 435 pairs and 150 foishes 11175, a fraction of a millisecond, and it needs no
+ * random draw, so it does not touch the seeded run.
+ * @param {any[]} individuals
+ */
+const recordSpacing = (individuals) => {
+    const n = individuals.length
+    if (n < 2) return
+
+    const nearest = new Float64Array(n).fill(Infinity)
+
+    for (let i = 0; i < n; i++) {
+        const a = individuals[i].position
+        for (let j = i + 1; j < n; j++) {
+            const b = individuals[j].position
+            const squared = (a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y)
+            if (squared < nearest[i]) nearest[i] = squared
+            if (squared < nearest[j]) nearest[j] = squared
+        }
+    }
+
+    for (let i = 0; i < n; i++) {
+        individuals[i].spacingSum = (individuals[i].spacingSum || 0) + Math.sqrt(nearest[i])
+        individuals[i].spacingTicks = (individuals[i].spacingTicks || 0) + 1
+    }
+}
 
 /**
  * How shoaks of a cohort cope with seeing nothing. See GenerationStats.
@@ -208,6 +239,10 @@ export default class World {
             foish.bounce(padding, width - padding, padding, height - padding)
         }
 
+        // Positions as every agent saw them this tick, before anyone moves or dies.
+        recordSpacing(this.frenzy.population())
+        recordSpacing(this.school.population())
+
         // Done on the population instead of on every individual because it handles dying individuals and storing their data for later selection
         for (const shoak of this.frenzy.hunger()) {
             this.frenzy.remove(shoak)
@@ -278,6 +313,7 @@ export default class World {
             medianScore: scores.length % 2 ? scores[mid] : (scores[mid - 1] + scores[mid]) / 2,
             meanFitness: sum(corpses.map(c => c.fitness())) / corpses.length,
             meanLifespan: sum(corpses.map(c => c.currentAge)) / corpses.length,
+            meanNeighbourDistance: sum(corpses.map(c => c.spacingSum || 0)) / sum(corpses.map(c => c.spacingTicks || 0)),
             ...(species === 'shoak' ? blindStats(corpses) : {}),
         })
     }

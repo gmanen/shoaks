@@ -117,6 +117,8 @@ for (const seed of seeds) {
         reacquireRateLast10: meanFinite(shoakGenerations.slice(-10).map(g => g.reacquireRate)),
         blindShareLast10: meanFinite(shoakGenerations.slice(-10).map(g => g.blindShare)),
         meanBlindTurnSDLast10: meanFinite(shoakGenerations.slice(-10).map(g => g.meanBlindTurnSD)),
+        shoakNeighbourDistanceLast10: meanFinite(shoakGenerations.slice(-10).map(g => g.meanNeighbourDistance)),
+        foishNeighbourDistanceLast10: meanFinite(foishGenerations.slice(-10).map(g => g.meanNeighbourDistance)),
         foishGenerations: foishGenerations.length,
         meanFoishLifespanFirst5: mean(foishGenerations.slice(0, 5).map(g => g.meanLifespan)),
         meanFoishLifespanLast5: mean(foishGenerations.slice(-5).map(g => g.meanLifespan)),
