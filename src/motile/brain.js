@@ -10,25 +10,33 @@ export default class Brain {
      * @param {number} [outputs]
      * @param {number} [sightChannels] how many things the eye tells apart, one distance array each. A shoak has
      *   one channel (foishes); a thinking foish has two (shoaks, foishes), stacked as the depth of the conv input.
+     * @param {{convLayers?: number, convKernels?: number, hiddenNeurons?: number}} [shape] size of the net, from
+     *   the `*ConvLayers`, `*ConvKernels` and `*HiddenNeurons` params:
+     *   - convLayers (1..3): each conv layer looks at 3 neighbouring values of the one below, so a feature of the
+     *     last layer spans 2 x convLayers + 1 rays. More layers see wider patterns (a school, not one fish).
+     *   - convKernels: feature detectors per conv layer, i.e. how many patterns the eye tells apart.
+     *   - hiddenNeurons: neurons of the dense hidden layer, which combine the features (and hunger, memory...).
+     *   The cost of a pass grows with convKernels² x convLayers (each kernel reads every kernel of the layer
+     *   below) and with hiddenNeurons x the flattened conv output.
      */
-    constructor(sightInputs, additionalInputs = 0, outputs, sightChannels = 1) {
+    constructor(sightInputs, additionalInputs = 0, outputs, sightChannels = 1, {convLayers = 3, convKernels = 10, hiddenNeurons = 12} = {}) {
         this.flattenBuffer = []
 
         if (sightInputs !== undefined) {
             this.convNet = new NeuralNetwork()
-            this.convNet.addLayer('conv1d', {inputShape: [sightInputs, 1, sightChannels], kernelSize: 3, nbKernels: 10, stride: 1})
-            this.convNet.addLayer('relu')
-            this.convNet.addLayer('conv1d', {kernelSize: 3, nbKernels: 10, stride: 1})
-            this.convNet.addLayer('relu')
-            this.convNet.addLayer('conv1d', {kernelSize: 3, nbKernels: 10, stride: 1})
-            this.convNet.addLayer('relu')
+            for (let layer = 0; layer < convLayers; layer++) {
+                // Only the first layer declares its input shape; the others take the output of the one below.
+                const input = layer === 0 ? {inputShape: [sightInputs, 1, sightChannels]} : {}
+                this.convNet.addLayer('conv1d', {...input, kernelSize: 3, nbKernels: convKernels, stride: 1})
+                this.convNet.addLayer('relu')
+            }
 
             this.additionalInputs = additionalInputs
             this.flattenedConvSize = this.convNet.getOutputShape().reduce((total, value) => value * total, 1)
             this.flattenBuffer = new Float64Array(this.flattenedConvSize)
 
             this.denseNet = new NeuralNetwork()
-            this.denseNet.addLayer('fc', {inputShape: [this.flattenedConvSize + additionalInputs, 1, 1], nbNeurons: 12})
+            this.denseNet.addLayer('fc', {inputShape: [this.flattenedConvSize + additionalInputs, 1, 1], nbNeurons: hiddenNeurons})
             this.denseNet.addLayer('relu')
             this.denseNet.addLayer('fc', {nbNeurons: outputs})
 
@@ -121,14 +129,21 @@ export default class Brain {
         }
     }
 
-    mutate(rate) {
-        this.mutateNeuralNet(this.convNet, rate)
-        this.mutateNeuralNet(this.denseNet, rate)
+    /**
+     * Nudge each weight and bias, with probability `rate`, by a Gaussian of sd strength / sqrt(size of its Volume).
+     * The 1/sqrt(size) keeps a mutation small next to the layer's own weights, which start at a similar scale
+     * (He init, sd sqrt(2 / fanIn)); `strength` (params.*MutationStrength) scales it, 1 being the historical value.
+     * @param {number} rate chance per weight, 0..1
+     * @param {number} [strength]
+     */
+    mutate(rate, strength = 1) {
+        this.mutateNeuralNet(this.convNet, rate, strength)
+        this.mutateNeuralNet(this.denseNet, rate, strength)
     }
 
-    mutateNeuralNet(nn, rate) {
+    mutateNeuralNet(nn, rate, strength = 1) {
         for (const layer of nn.layers) {
-            this.mutateLayerWeights(layer, rate)
+            this.mutateLayerWeights(layer, rate, strength)
         }
     }
 
@@ -143,7 +158,7 @@ export default class Brain {
         }
     }
 
-    mutateLayerWeights(layer, rate) {
+    mutateLayerWeights(layer, rate, strength = 1) {
         if (!layer.weights || !layer.biases) {
             return
         }
@@ -151,10 +166,10 @@ export default class Brain {
         const weightVolumes = Array.isArray(layer.weights) ? layer.weights : [layer.weights]
 
         for (const weightVolume of weightVolumes) {
-            this.mutateVolume(weightVolume, rate)
+            this.mutateVolume(weightVolume, rate, strength)
         }
 
-        this.mutateVolume(layer.biases, rate)
+        this.mutateVolume(layer.biases, rate, strength)
     }
 
     /**
@@ -193,14 +208,14 @@ export default class Brain {
         layer.biases = new Volume(layer.biases.width, layer.biases.height, layer.biases.depth, 0.0)
     }
 
-    mutateVolume(volume, rate) {
+    mutateVolume(volume, rate, strength = 1) {
         const sqrtNbWeights = Math.sqrt(volume.width * volume.height * volume.depth)
 
         for (let d = 0; d < volume.depth; d++) {
             for (let h = 0; h < volume.height; h++) {
                 for (let w = 0; w < volume.width; w++) {
                     if (random() < rate) {
-                        volume.data[d][h][w] += randomGaussian(0, 1 / sqrtNbWeights)
+                        volume.data[d][h][w] += randomGaussian(0, strength / sqrtNbWeights)
                     }
                 }
             }

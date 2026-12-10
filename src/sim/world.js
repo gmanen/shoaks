@@ -138,12 +138,15 @@ export default class World {
             (frenzySize + schoolSize) / 10
         )
 
+        const {selection, tournamentSize, crossoverShare} = this.params
+        const breeding = {selection, tournamentSize, crossoverShare}
+
         this.frenzy = new Population(
             frenzySize,
             this.params.shoakReproductionRate / 100,
             this.params.shoakMutationRate / 100,
             (id) => Shoak(this, id),
-            {selection: this.params.selection, tournamentSize: this.params.tournamentSize}
+            {...breeding, mutationStrength: this.params.shoakMutationStrength}
         )
 
         this.school = new Population(
@@ -151,7 +154,7 @@ export default class World {
             this.params.foishReproductionRate / 100,
             this.params.foishMutationRate / 100,
             (id) => Foish(this, id),
-            {selection: this.params.selection, tournamentSize: this.params.tournamentSize}
+            {...breeding, mutationStrength: this.params.foishMutationStrength}
         )
 
         for (const shoak of this.frenzy.populate()) {
@@ -319,9 +322,9 @@ export default class World {
         })
     }
 
-    /** All brains alive right now, for sanity checks such as NaN detection. */
+    /** All brains alive right now (flock foishes have none), for sanity checks such as NaN detection. */
     *brains() {
         for (const individual of this.frenzy.population()) yield individual.brain
-        for (const individual of this.school.population()) yield individual.brain
+        for (const individual of this.school.population()) if (individual.brain) yield individual.brain
     }
 }

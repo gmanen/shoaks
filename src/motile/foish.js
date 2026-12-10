@@ -15,21 +15,23 @@ const BRAIN_OUTPUTS = {hybrid: 5, brain: 2}
 const sigmoid = x => 1 / (1 + Math.exp(-x))
 
 /**
- * A fresh random brain shaped for `params.foishMode`.
+ * A fresh random brain shaped for `params.foishMode`, or null in flock mode, where nothing would ever read it.
  *
  * hybrid and brain: the eye has two channels, the distance to the nearest shoak and to the nearest foish along
  * each ray, stacked as the depth of the conv input, so the first conv layer can weigh "danger here" against
- * "friend here" at each angle. rayCount(foishFov, foishResolution) rays per channel.
- *
- * flock: the brain is never used, but before foish modes every foish got one anyway (foishFov rays at 1 ray per
- * degree, 2 outputs), and its random draws are part of the seeded RNG stream. Building the same one keeps flock
- * runs bit-identical to the runs from before, so they stay a valid baseline. The settings audit can drop it.
+ * "friend here" at each angle. rayCount(foishFov, foishResolution) rays per channel; the net's size comes from
+ * foishConvLayers, foishConvKernels and foishHiddenNeurons.
  * @param {import('../sim/params.js').Params} params
+ * @returns {Brain | null}
  */
 const newFoishBrain = params => {
-    const brain = params.foishMode === 'flock'
-        ? new Brain(params.foishFov, 0, 2)
-        : new Brain(rayCount(params.foishFov, params.foishResolution), 0, BRAIN_OUTPUTS[params.foishMode], 2)
+    if (params.foishMode === 'flock') return null
+
+    const brain = new Brain(rayCount(params.foishFov, params.foishResolution), 0, BRAIN_OUTPUTS[params.foishMode], 2, {
+        convLayers: params.foishConvLayers,
+        convKernels: params.foishConvKernels,
+        hiddenNeurons: params.foishHiddenNeurons,
+    })
 
     brain.randomize()
 
@@ -54,7 +56,7 @@ const generatePoly = self => {
  * tuned by its brain plus one brain steer (hybrid), or its brain alone (brain).
  * @param {import('../sim/world.js').default} world
  * @param {number} id
- * @param {Brain} [brain] inherited brain, a random one when omitted
+ * @param {Brain | null} [brain] inherited brain (null in flock mode), a random one when omitted
  * @param {number} [foishColor] hue
  */
 const Foish = (world, id, brain, foishColor) => {
@@ -69,7 +71,7 @@ const Foish = (world, id, brain, foishColor) => {
     const mode = params.foishMode
     const thinkInterval = Math.max(1, Math.floor(params.foishThinkInterval))
 
-    if (!brain) {
+    if (brain === undefined) {
         brain = newFoishBrain(params)
     }
 
@@ -278,16 +280,17 @@ const Foish = (world, id, brain, foishColor) => {
 
         },
 
+        // Flock foishes have no brain (null): they breed and mutate nothing but their colour.
         reproduce: (id, parent) => {
-            return Foish(world, id, self.brain.crossover(parent.brain), Math.floor((self.color + parent.color) / 2))
+            return Foish(world, id, self.brain ? self.brain.crossover(parent.brain) : null, Math.floor((self.color + parent.color) / 2))
         },
 
         cloneSelf: (id) =>  {
-            return Foish(world, id, self.brain.clone(), self.color)
+            return Foish(world, id, self.brain ? self.brain.clone() : null, self.color)
         },
 
-        mutate: (mutationRate) => {
-            self.brain.mutate(mutationRate)
+        mutate: (mutationRate, mutationStrength) => {
+            if (self.brain) self.brain.mutate(mutationRate, mutationStrength)
         },
 
         fitness: () => {

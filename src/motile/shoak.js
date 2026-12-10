@@ -74,6 +74,9 @@ const boostSenseWeights = (brain, params) => {
  */
 export const LOST_SIGHT_TICKS = 10
 
+/** Brain outputs kept for the stats chart of the tracked (best alive) shoak */
+const NN_HISTORY_SIZE = 400
+
 /**
  * Turns the two nostril readings into the two smell inputs of the brain:
  *
@@ -111,13 +114,16 @@ const Shoak = (world, id, brain, shoakColor) => {
     const {params} = world
     const fov = params.shoakFov
     const resolution = params.shoakResolution
-    const neuralNetHistorySize = Math.max(1, Math.floor(params.shoakNNHistorySize) || 400)
     const sightChannels = shoakSightChannels(params)
 
     if (!brain) {
         // The conv net reads the rays. Everything that is not a direction (hunger, memory, smell) goes straight
         // into the dense net as extra inputs; see extraInputCount.
-        brain = new Brain(rayCount(fov, resolution), extraInputCount(params), 2, shoakSightChannels(params).length)
+        brain = new Brain(rayCount(fov, resolution), extraInputCount(params), 2, shoakSightChannels(params).length, {
+            convLayers: params.shoakConvLayers,
+            convKernels: params.shoakConvKernels,
+            hiddenNeurons: params.shoakHiddenNeurons,
+        })
         brain.randomize()
         boostSenseWeights(brain, params)
     }
@@ -152,7 +158,6 @@ const Shoak = (world, id, brain, shoakColor) => {
         angleSD: 0,
         neuralNetResults: [],
         neuralNetFrame: 0,
-        neuralNetHistorySize,
 
         // Memory (params.shoakMemory): last tick's outputs, squashed into -1..1 by tanh
         lastSpeedOutput: 0,
@@ -179,7 +184,7 @@ const Shoak = (world, id, brain, shoakColor) => {
     const logNeuralNetResult = (magnitude, angle) => {
         const entry = {magnitude, angle, frame: self.neuralNetFrame++}
 
-        if (self.neuralNetResults.length >= self.neuralNetHistorySize) {
+        if (self.neuralNetResults.length >= NN_HISTORY_SIZE) {
             self.neuralNetResults.shift()
         }
 
@@ -327,8 +332,8 @@ const Shoak = (world, id, brain, shoakColor) => {
             return Shoak(world, id, self.brain.clone(), self.color)
         },
 
-        mutate: (mutationRate) => {
-            self.brain.mutate(mutationRate)
+        mutate: (mutationRate, mutationStrength) => {
+            self.brain.mutate(mutationRate, mutationStrength)
         },
 
         /**

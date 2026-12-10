@@ -10,9 +10,11 @@ export default class Population {
      * @param {number} reproductionRate probability per empty slot per tick (0..1)
      * @param {number} mutationRate probability for each weight to be mutated (0..1)
      * @param {(id: number) => any} generateIndividual
-     * @param {{selection?: string, tournamentSize?: number}} [options] selection scheme, see `select`
+     * @param {{selection?: string, tournamentSize?: number, mutationStrength?: number, crossoverShare?: number}} [options]
+     *   selection: scheme, see `select`. mutationStrength: scale of a weight's mutation, see Brain.mutate.
+     *   crossoverShare: share of births that mix two parents (sexual); the rest clone one parent (asexual).
      */
-    constructor(size, reproductionRate, mutationRate, generateIndividual, {selection = 'roulette', tournamentSize = 3} = {}) {
+    constructor(size, reproductionRate, mutationRate, generateIndividual, {selection = 'roulette', tournamentSize = 3, mutationStrength = 1, crossoverShare = 0.5} = {}) {
         if (!SELECTION_SCHEMES.includes(selection)) {
             throw new Error(`Unknown selection scheme "${selection}", expected one of ${SELECTION_SCHEMES.join(', ')}`)
         }
@@ -22,6 +24,8 @@ export default class Population {
         this.size = size
         this.reproductionRate = reproductionRate
         this.mutationRate = mutationRate
+        this.mutationStrength = mutationStrength
+        this.crossoverShare = crossoverShare
         this.generateIndividual = generateIndividual
 
         this.individuals = []
@@ -68,7 +72,7 @@ export default class Population {
         const corpses = this.graveyard.corpses
 
         for (let i = 0; i < this.size; i++) {
-            if ((corpses.length < 2) || random() <= 0.5) {
+            if ((corpses.length < 2) || random() <= 1 - this.crossoverShare) {
                 created = created.concat(this.reproduceAsexually(this.select(1, corpses)))
             } else {
                 created = created.concat(this.reproduceSexually([this.select(2, corpses, true)]))
@@ -124,12 +128,18 @@ export default class Population {
 
         let created = []
 
-        if (this.individuals.length < this.size) {
-            for (let i = 0; i < this.size - this.individuals.length; i++) {
+        // Count the empty slots once: each birth grows `individuals`, and a bound recomputed every pass
+        // would cancel one roll per birth (at rate 1, 8 empty slots used to give only 4 births).
+        const emptySlots = this.size - this.individuals.length
+
+        if (emptySlots > 0) {
+            for (let i = 0; i < emptySlots; i++) {
                 const roll = random()
 
                 if (roll < this.reproductionRate) {
-                    if ((this.individuals.length < 2) || roll <= this.reproductionRate / 2) {
+                    // The roll is uniform below the rate, so roll / rate is a fresh uniform draw in [0, 1): reusing
+                    // it to choose the kind of birth costs no extra random number.
+                    if ((this.individuals.length < 2) || roll <= this.reproductionRate * (1 - this.crossoverShare)) {
                         created = created.concat(this.reproduceAsexually(this.select(1, this.individuals)))
                     } else {
                         created = created.concat(this.reproduceSexually([this.select(2, this.individuals, true)]))
@@ -146,7 +156,7 @@ export default class Population {
 
         for (const individual of individuals) {
             const child = individual.cloneSelf(this.nextId++)
-            child.mutate(this.mutationRate)
+            child.mutate(this.mutationRate, this.mutationStrength)
 
             this.individuals.push(child)
             created.push(child)
@@ -161,7 +171,7 @@ export default class Population {
         for (const individuals of couples) {
             const child = individuals[0].reproduce(this.nextId++, individuals[1])
 
-            child.mutate(this.mutationRate)
+            child.mutate(this.mutationRate, this.mutationStrength)
 
             this.individuals.push(child)
             created.push(child)
