@@ -28,8 +28,9 @@ finishes it.
     - `brain`: the brain alone steers. The experiment: does schooling emerge by itself under shoak pressure?
 
   _Done when:_ all three modes run with `yarn sim --param foishMode=<mode>`; `flock` gives the same seeded results as
-  master before the task; and on 3 seeds the mean foish lifespan per generation rises in `hybrid` and `brain`
-  mode, compared with `flock` in the PR. Best done after 1 and 2, since foishes use the same GA.
+  master before the task; and the PR compares mean foish lifespan per generation on 3 seeds across the three
+  modes. (The owner's call, Dec 10: the point is to watch behaviour change, not to make foishes outlive shoaks;
+  survival is a balancing question for later.) Best done after 1 and 2, since foishes use the same GA.
 - [ ] **6. Short-term memory for shoak brains.** A shoak that sees nothing gets constant inputs, so its brain
   gives a constant output and it circles until it starves. Feed back the brain's previous outputs (speed,
   turn) and add a "time since I last saw a foish" input, normalised to 0..1. Inputs then change while the
