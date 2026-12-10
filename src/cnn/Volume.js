@@ -18,19 +18,18 @@ import {randomGaussian} from './utils.js'
  * `data[d][h]` still exists, for readability and for the code that is not speed-critical (backprop,
  * GA operators, tests): each row is a `subarray` VIEW into `values`, not a copy. Writing `data[d][h][w]`
  * writes `values[index(w, h, d)]` and the other way round. Same for `gradients` and `gradientValues`.
+ * The views and the gradients are built on first use.
  */
 export default class Volume {
     /** @type {number} */ width = 0
     /** @type {number} */ height = 1
     /** @type {number} */ depth = 1
-    /** The numbers themselves, flat, depth-major. */
-    values = new Float64Array(0)
-    /** One gradient per number, same layout as `values`. */
-    gradientValues = new Float64Array(0)
-    /** Row views into `values`: data[d][h] is a Float64Array of length width. @type {Float64Array[][]} */
-    data = []
-    /** Row views into `gradientValues`. @type {Float64Array[][]} */
-    gradients = []
+    /** @type {Float64Array | null} */
+    #gradientValues = null
+    /** @type {Float64Array[][] | null} */
+    #data = null
+    /** @type {Float64Array[][] | null} */
+    #gradients = null
 
     /**
      * @param {number | number[] | number[][] | number[][][] | Float64Array | Float64Array[]} width a size, or the
@@ -44,8 +43,7 @@ export default class Volume {
             this.width = width
             this.height = height || 1
             this.depth = depth || 1
-            this.allocate()
-            const values = this.values
+            const values = this.values = new Float64Array(this.width * this.height * this.depth)
 
             if (typeof defaultValue !== 'undefined') {
                 if (defaultValue !== 0) values.fill(defaultValue)
@@ -76,7 +74,7 @@ export default class Volume {
         this.depth = rows.length
         this.height = rows[0].length
         this.width = rows[0][0].length
-        this.allocate()
+        this.values = new Float64Array(this.width * this.height * this.depth)
 
         for (let d = 0; d < this.depth; d++) {
             for (let h = 0; h < this.height; h++) {
@@ -85,29 +83,44 @@ export default class Volume {
         }
     }
 
+    // The gradients and the row views are only built when first used (getters below): a brain is bred by
+    // cloning and mutating hundreds of small Volumes that never run backprop or get read row by row, and
+    // building them eagerly was a sizeable part of a tick with many brains.
+
+    /** One gradient per number, same layout as `values`. */
+    get gradientValues() {
+        return this.#gradientValues ??= new Float64Array(this.values.length)
+    }
+
+    /** Row views into `values`: data[d][h] is a Float64Array of length width. */
+    get data() {
+        return this.#data ??= this.rowViews(this.values)
+    }
+
+    /** Row views into `gradientValues`. */
+    get gradients() {
+        return this.#gradients ??= this.rowViews(this.gradientValues)
+    }
+
     /**
-     * Allocates the flat buffers and the row views over them.
+     * @param {Float64Array} flat
+     * @returns {Float64Array[][]} [d][h] subarray views, each sharing memory with `flat`
      * @private
      */
-    allocate() {
-        const size = this.width * this.height * this.depth
-
-        this.values = new Float64Array(size)
-        this.gradientValues = new Float64Array(size)
-        this.data = []
-        this.gradients = []
+    rowViews(flat) {
+        /** @type {Float64Array[][]} */
+        const planes = []
 
         for (let d = 0; d < this.depth; d++) {
-            this.data.push([])
-            this.gradients.push([])
+            planes.push([])
 
             for (let h = 0; h < this.height; h++) {
                 const start = (d * this.height + h) * this.width
-
-                this.data[d].push(this.values.subarray(start, start + this.width))
-                this.gradients[d].push(this.gradientValues.subarray(start, start + this.width))
+                planes[d].push(flat.subarray(start, start + this.width))
             }
         }
+
+        return planes
     }
 
     getShape() {
