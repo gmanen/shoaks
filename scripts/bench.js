@@ -55,7 +55,7 @@ const cases = [
         name: 'quadtree.query r=300 (180 motiles)',
         opsPerSample: 500,
         setup: () => {
-            const world = new World({frenzySize: 30}, {seed: 1})
+            const world = new World({frenzySize: 30, foishMode: 'flock'}, {seed: 1})
             const circle = new Circle(600, 300, 300)
             return () => { world.qtree.query(circle, {types: ['foish']}) }
         },
