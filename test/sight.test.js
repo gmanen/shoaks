@@ -159,3 +159,30 @@ describe('Neighbour distance stat', () => {
         }
     })
 })
+
+/*
+ * Roadmap task 11: see() keeps its ray angles between looks and skips the geometry of rays with nothing near
+ * them. Neither may change what the eye reports.
+ */
+describe('Sight shortcuts', () => {
+    it('a ray with no candidate reads 0, whether or not the rays are drawn', () => {
+        // A small foish far ahead fills only the middle ray; the others have no candidate.
+        const {qtree, eye} = scene([{id: 'f', type: 'foish', x: 250, r: 1}])
+        const drawn = eye.see(qtree, ['foish', 'shoak'], [])
+        const headless = eye.see(qtree, ['foish', 'shoak'])
+
+        assert.deepStrictEqual(headless, drawn)
+        assert.ok(headless[AHEAD] > 0 && headless.filter((/** @type {number} */ v) => v > 0).length < headless.length)
+    })
+
+    it('rebuilds the cached rays when the field of view or resolution changes', () => {
+        const {qtree, eye} = scene(foishInFront)
+        assert.strictEqual(eye.see(qtree, ['foish']).length, rayCount(10, 1))
+
+        eye.fov = 20
+        assert.strictEqual(eye.see(qtree, ['foish']).length, rayCount(20, 1))
+
+        eye.resolution = 2
+        assert.strictEqual(eye.see(qtree, ['foish']).length, rayCount(20, 2))
+    })
+})

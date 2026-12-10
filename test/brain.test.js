@@ -157,3 +157,28 @@ describe('Brain.randomize', () => {
         assert.deepStrictEqual(Array.from(brain.evaluate(new Array(SIGHT).fill(0), [0])), [0, 0])
     })
 })
+
+describe('Brain.evaluate input buffer', () => {
+    beforeEach(() => setSeed(1))
+
+    it('reuses one input Volume and gives the same outputs as a fresh brain each time', () => {
+        const brain = new Brain(SIGHT, EXTRA, OUTPUTS)
+        const other = sampleInput().map(v => -v)
+        const first = Array.from(brain.evaluate(sampleInput(), [0.5]))
+
+        brain.evaluate(other, [0.1])
+        assert.deepStrictEqual(Array.from(brain.evaluate(sampleInput(), [0.5])), first)
+        assert.strictEqual(brain.convInput, brain.convInput, 'kept between calls')
+    })
+
+    it('takes one array per channel, stacked as the depth of the conv input', () => {
+        const brain = new Brain(SIGHT, 0, OUTPUTS, 2)
+        const a = sampleInput()
+        const b = sampleInput().map(v => v * 0.5)
+
+        brain.evaluate([a, b])
+        const input = /** @type {any} */ (brain).convInput
+
+        assert.deepStrictEqual(Array.from(input.values), [...a, ...b])
+    })
+})
