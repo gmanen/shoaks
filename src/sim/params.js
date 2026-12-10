@@ -42,6 +42,28 @@ const defaults = {
     shoakResolution: 1,
     foishResolution: 1,
 
+    /**
+     * Short-term memory: the shoak brain also gets its previous outputs (speed, turn) and the time since it
+     * last saw a foish, so its inputs keep changing while it sees nothing.
+     */
+    shoakMemory: false,
+    /** Ticks for the "time since I saw a foish" input to reach 63% (1 - 1/e) of its 0..1 range */
+    shoakMemoryTicks: 100,
+
+    /** Smell: two nostrils sample a coarse foish-density field ahead of the head, left and right */
+    shoakSmell: false,
+    /**
+     * Distance in px at which a foish stops being smelt. Well beyond the sight radius on purpose: smell is for
+     * prey the shoak cannot see yet.
+     */
+    shoakSmellRadius: 600,
+    /** Side of a cell of the density grid, in px */
+    shoakSmellCellSize: 50,
+    /** Angle of each nostril off the heading, in degrees */
+    shoakNostrilAngle: 45,
+    /** Distance of the nostrils from the shoak's centre, in px */
+    shoakNostrilDistance: 50,
+
     /** Brain outputs kept per tracked shoak for the stats chart */
     shoakNNHistorySize: 400,
 

@@ -15,6 +15,83 @@ const getShoakRadius = self => {
 }
 
 /**
+ * Inputs of the dense net besides the rays: hunger, then 3 for memory, then 2 for smell. The brain shape
+ * depends on the params, so a run cannot switch memory or smell on halfway.
+ * @param {import('../sim/params.js').Params} params
+ */
+export const extraInputCount = params => 1 + (params.shoakMemory ? 3 : 0) + (params.shoakSmell ? 2 : 0)
+
+/**
+ * Give the memory and smell inputs a say in a fresh brain.
+ *
+ * The first dense layer draws every incoming weight from N(0, 2/fanIn), with fanIn = 840 conv features + the
+ * extras. That scale is right for the conv features, which are many and add up, but it leaves each extra input
+ * a weight of about 0.05: a blind shoak's output then barely moves with its memory, and the feedback loop
+ * settles on a fixed turn within a few ticks (it circles again). Mutations grow those weights only slowly.
+ *
+ * So each new group of inputs (memory: 3, smell: 2) is rescaled as if it were the layer's only input:
+ * variance 2/groupSize, i.e. a factor sqrt(fanIn / groupSize). Each group then moves the hidden units about as
+ * much as everything the eyes see. Hunger keeps its old scale, so runs with both switches off are unchanged.
+ * @param {Brain} brain
+ * @param {import('../sim/params.js').Params} params
+ */
+const boostSenseWeights = (brain, params) => {
+    const layer = /** @type {any} */ (brain.denseNet.layers[0])
+    const fanIn = brain.flattenedConvSize + brain.additionalInputs
+    const groups = []
+    let start = brain.flattenedConvSize + 1 // after hunger
+
+    if (params.shoakMemory) {
+        groups.push({start, size: 3})
+        start += 3
+    }
+    if (params.shoakSmell) {
+        groups.push({start, size: 2})
+    }
+
+    for (const {start, size} of groups) {
+        const factor = Math.sqrt(fanIn / size)
+        for (const neuron of layer.weights) {
+            const weights = neuron.data[0][0]
+            for (let i = start; i < start + size; i++) {
+                weights[i] *= factor
+            }
+        }
+    }
+}
+
+/**
+ * A blind stretch counts as "lost sight" in the stats from this many ticks. Shorter gaps are mostly a foish
+ * slipping between two rays or wobbling at the edge of sight, and they outnumber real losses so much that they
+ * would hide them in any mean.
+ */
+export const LOST_SIGHT_TICKS = 10
+
+/**
+ * Turns the two nostril readings into the two smell inputs of the brain:
+ *
+ * - strength: the mean scent, squashed into 0..1 by s / (s + 5). It reads 0.5 for a scent of 5 (a handful of
+ *   foishes close by) and keeps growing for bigger schools, where a hard cap would flatten them.
+ * - contrast: (right - left) / (right + left), in -1..1. This is the gradient, divided by the strength.
+ *
+ * Why not the two raw readings: the nostrils are about 70 px apart and the scent fades over hundreds of px, so the
+ * two readings differ by a few percent. A brain would need weights of about 50 to turn on that difference, and
+ * mutations take ages to grow them. The contrast is scale-free: a faint far-away school and a big close one
+ * both give a clear "it's more to the right", and a gain of about 3 is enough to follow it (tested by hand with
+ * `searchProbe`: 91% of shoaks find 3 unseen foishes, against 56% going straight).
+ * @param {number} left scent at the left nostril
+ * @param {number} right scent at the right nostril
+ * @returns {[number, number]} [strength, contrast]
+ */
+export const smellInputs = (left, right) => {
+    const mean = (left + right) / 2
+    const strength = mean / (mean + 5)
+    const contrast = left + right > 1e-9 ? (right - left) / (right + left) : 0
+
+    return [strength, contrast]
+}
+
+/**
  * Predator. Steered by its brain from what it sees; scores by eating foishes.
  * @param {import('../sim/world.js').default} world
  * @param {number} id
@@ -30,9 +107,11 @@ const Shoak = (world, id, brain, shoakColor) => {
     const neuralNetHistorySize = Math.max(1, Math.floor(params.shoakNNHistorySize) || 400)
 
     if (!brain) {
-        // The conv net reads the rays; hunger is a separate input of the dense net, since it is not a direction.
-        brain = new Brain(rayCount(fov, resolution), 1, 2)
+        // The conv net reads the rays. Everything that is not a direction (hunger, memory, smell) goes straight
+        // into the dense net as extra inputs; see extraInputCount.
+        brain = new Brain(rayCount(fov, resolution), extraInputCount(params), 2)
         brain.randomize()
+        boostSenseWeights(brain, params)
     }
 
     const velocity = Vec2.random2D()
@@ -65,7 +144,23 @@ const Shoak = (world, id, brain, shoakColor) => {
         angleSD: 0,
         neuralNetResults: [],
         neuralNetFrame: 0,
-        neuralNetHistorySize
+        neuralNetHistorySize,
+
+        // Memory (params.shoakMemory): last tick's outputs, squashed into -1..1 by tanh
+        lastSpeedOutput: 0,
+        lastTurnOutput: 0,
+        // Blind stretches: ticks since the shoak last saw a foish, counted whether or not memory is on, for stats
+        blindTicks: 0,
+        /** Blind stretches of at least LOST_SIGHT_TICKS that ended with a foish in sight, and their total length */
+        reacquisitions: 0,
+        reacquireTicks: 0,
+        /** Ticks spent seeing nothing, over the whole life */
+        blindTotal: 0,
+        /** Sum and sum of squares of the turn while blind: their SD tells circling (0) from searching */
+        blindTurnSum: 0,
+        blindTurnSquares: 0,
+        /** Last smell inputs [strength, contrast], see smellInputs */
+        smell: [0, 0]
     }
 
     self.shape = generateCircle(self)
@@ -86,7 +181,53 @@ const Shoak = (world, id, brain, shoakColor) => {
             const sight = self.see(world.qtree, ['foish'], self.sight)
             const halfFov = radians(self.fov / 2)
             const hunger = 1 - self.mass / self.maxMass
-            const result = self.brain.evaluate(sight, [hunger])
+            const seesPrey = sight.some(value => value > 0)
+
+            if (seesPrey) {
+                if (self.blindTicks >= LOST_SIGHT_TICKS) {
+                    self.reacquisitions++
+                    self.reacquireTicks += self.blindTicks
+                }
+                self.blindTicks = 0
+            } else {
+                self.blindTicks++
+                self.blindTotal++
+            }
+
+            const extras = [hunger]
+
+            if (params.shoakMemory) {
+                // Feeding back the last outputs makes the brain a (tiny) recurrent net: its output now depends
+                // on its output a tick ago, so even with blank eyes it can oscillate (zigzag) or drift (spiral)
+                // instead of settling on one fixed turn. The blind timer is 0 while it sees prey and rises
+                // towards 1 as 1 - exp(-t / tau): a smooth clock that lets a brain change its search pattern
+                // the longer it has been blind ("circle tight first, then go explore").
+                extras.push(
+                    self.lastSpeedOutput,
+                    self.lastTurnOutput,
+                    1 - Math.exp(-self.blindTicks / params.shoakMemoryTicks)
+                )
+            }
+
+            if (params.shoakSmell && world.scent) {
+                // Two nostrils ahead of the head, one on each side. Their difference is the local gradient of
+                // the scent: turning towards the stronger side climbs towards the fish, like a shark does.
+                const heading = self.velocity.heading()
+                const offset = radians(params.shoakNostrilAngle)
+                const reach = params.shoakNostrilDistance
+
+                const [left, right] = [-1, 1].map(side => world.scent.sample(
+                    self.position.x + Math.cos(heading + side * offset) * reach,
+                    self.position.y + Math.sin(heading + side * offset) * reach
+                ))
+
+                self.smell = smellInputs(left, right)
+                extras.push(self.smell[0], self.smell[1])
+            }
+
+            const result = self.brain.evaluate(sight, extras)
+            self.lastSpeedOutput = Math.tanh(result[0])
+            self.lastTurnOutput = Math.tanh(result[1])
 
             const mag = self.baseSpeed + result[0]
             // tanh squashes the raw output smoothly into (-halfFov, halfFov). A hard clamp threw away every change in
@@ -96,6 +237,11 @@ const Shoak = (world, id, brain, shoakColor) => {
 
             if (shouldLogOutputs) {
                 logNeuralNetResult(result[0], result[1])
+            }
+
+            if (!seesPrey) {
+                self.blindTurnSum += direction
+                self.blindTurnSquares += direction * direction
             }
 
             /*
