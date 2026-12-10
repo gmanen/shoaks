@@ -627,6 +627,33 @@ describe('Volume', function () {
             }
         }
     })
+
+    it('keeps its values in one flat array that the data rows are views of', function () {
+        const volume = new Volume([[[1, 2, 3], [4, 5, 6]], [[7, 8, 9], [10, 11, 12]]])
+
+        // Depth-major order: index (w, h, d) = (d * height + h) * width + w
+        assertDeepEqual(volume.values, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12])
+        assert.equal(volume.get(2, 1, 1), 12)
+        assert.equal(volume.values[volume.index(0, 1, 1)], 10)
+
+        volume.data[1][0][2] = 90
+        assert.equal(volume.values[8], 90)
+        volume.values[3] = 40
+        assert.equal(volume.data[0][1][0], 40)
+        volume.gradients[1][1][1] = -1
+        assert.equal(volume.gradientValues[10], -1)
+    })
+
+    it('clones into a separate flat array', function () {
+        const volume = new Volume([1, 2, 3])
+        const copy = volume.clone()
+
+        copy.data[0][0][0] = 100
+        copy.values[1] = 200
+
+        assertDeepEqual(volume.values, [1, 2, 3])
+        assertDeepEqual(copy.data[0][0], [100, 200, 3])
+    })
 })
 
 /*
@@ -752,5 +779,71 @@ describe('flatten', function () {
         const out = new Float64Array(3)
 
         assertDeepEqual(flatten(Float64Array.from([1, 2, 3]), out), [1, 2, 3])
+    })
+})
+
+/*
+ * Roadmap task 10: the layers walk flat arrays instead of data[d][h][w]. This reference is the textbook
+ * nested-loop convolution, summing in the same order (bias, then tap by tap, channel by channel), so the flat
+ * version must match it to the last bit, padding and stride included.
+ */
+describe('Flat forward pass matches the nested reference exactly', function () {
+    /**
+     * @param {number[][]} input [channel][position]
+     * @param {number[][][]} kernels [kernel][channel][tap]
+     * @param {number[]} biases
+     */
+    const referenceConv = (input, kernels, biases, stride, padding) => {
+        const width = input[0].length
+        const size = kernels[0][0].length
+        const out = kernels.map(() => /** @type {number[]} */ ([]))
+
+        for (let offset = -padding; offset + size <= width + padding; offset += stride) {
+            kernels.forEach((kernel, k) => {
+                let sum = biases[k]
+                for (let tap = 0; tap < size; tap++) {
+                    for (let c = 0; c < input.length; c++) {
+                        const x = offset + tap
+                        if (x >= 0 && x < width) sum += input[c][x] * kernel[c][tap]
+                    }
+                }
+                out[k].push(sum)
+            })
+        }
+
+        return out
+    }
+
+    for (const [stride, padding] of [[1, 0], [1, 1], [2, 1]]) {
+        it('Conv1D, 3 channels, stride ' + stride + ', padding ' + padding, function () {
+            // Awkward non-integer values, so a different summation order would show in the last bits.
+            const wave = (/** @type {number} */ n, /** @type {number} */ phase) => Array.from({length: n}, (_, i) => Math.sin(i * 1.7 + phase) * 0.37)
+            const input = [wave(9, 0), wave(9, 1), wave(9, 2)]
+            const kernels = [0, 1, 2, 3].map(k => [wave(3, k + 3), wave(3, k + 4), wave(3, k + 5)])
+            const biases = wave(4, 9)
+            const layer = new Convolution1DLayer({
+                nbKernels: 4, kernelSize: 3, stride, padding, inputShape: [9, 1, 3],
+                weights: kernels.map(kernel => new Volume(kernel)),
+                biases: new Volume(biases)
+            })
+
+            const output = layer.feedForward(new Volume(input))
+
+            assert.deepStrictEqual(output.toArray().map(plane => plane[0]), referenceConv(input, kernels, biases, stride, padding))
+        })
+    }
+
+    it('Fully connected reads a Volume input in flatten order', function () {
+        const input = new Volume([[0.3, -1.2], [2.5, 0.7]])
+        const layer = new FullyConnectedLayer({
+            nbNeurons: 2, inputShape: [2, 1, 2],
+            weights: [new Volume([0.1, 0.2, 0.3, 0.4]), new Volume([-1, 0.5, 0.25, 2])],
+            biases: new Volume([0.05, -0.5])
+        })
+
+        assertDeepEqual(layer.feedForward(input).data[0][0], [
+            0.05 + 0.3 * 0.1 + -1.2 * 0.2 + 2.5 * 0.3 + 0.7 * 0.4,
+            -0.5 + 0.3 * -1 + -1.2 * 0.5 + 2.5 * 0.25 + 0.7 * 2
+        ])
     })
 })

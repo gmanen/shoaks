@@ -115,8 +115,11 @@ The owner reviews and merges. Do not merge, force-push shared branches, or delet
 - Populations refill as they die and rarely go extinct, so `world.history` records **cohorts** (every
   `size` deaths) rather than extinctions; `generation` in history and reports is the cohort number.
   50 cohorts take about 70000 ticks (~10 min per seed).
-- Performance: one shoak brain forward pass is about 0.7 ms, so a frame with 30 brains is about 30 ms
-  (`yarn bench`). Nested `data[d][h][w]` arrays in `Volume` are the main suspect.
+- Performance: `Volume` stores its numbers in one flat `Float64Array` (`values`, index
+  `(d * height + h) * width + w`); `data[d][h]` rows are views into it. Hot loops use `values`. One shoak brain
+  forward pass is about 0.13 ms; `world.step` is about 6 ms with 30 brains and 54 ms with 300 (`yarn bench`).
+  The conv layers are still most of a tick. Keep the summation order when touching them: seeded runs replay
+  bit for bit.
 - The browser page bundles p5 2.x, amCharts 4 and Bootstrap 4 from npm (no CDN tags). p5's Friendly Error
   System is compiled out via `IS_MINIFIED` in `vite.config.js`. p5 2.x silently draws white for
   `color('hsb(...)')` strings, so convert with `src/render/color.js` instead.

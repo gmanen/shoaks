@@ -79,8 +79,10 @@ finishes it.
 
 ## Phase 2: performance
 
-- [ ] **10. Flat `Float32Array` weights** instead of nested `data[d][h][w]`.
+- [x] **10. Flat `Float64Array` weights** instead of nested `data[d][h][w]`.
   _Done when:_ `yarn bench` forward pass is faster with identical outputs.
+  Done: `Volume.values` is one flat array and `data[d][h]` rows are views into it. Forward pass 0.52 -> 0.13 ms,
+  seeded runs bit-identical. Float64, not Float32: Float32 rounds differently, so old seeds would not replay.
 - [ ] **11. Fewer allocations per tick** (reuse vectors, buffers, sight arrays).
   _Done when:_ `yarn bench` tick time drops at 100 brains.
 - [ ] **12. Batched brain evaluation** and a "think every N ticks" option.

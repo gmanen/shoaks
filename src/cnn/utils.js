@@ -45,6 +45,12 @@ export const flatten = (array, output) => {
         return flatTyped
     }
 
+    // A Volume keeps its numbers in one flat array, already in flatten order (depth, height, width): copy it
+    // instead of building nested arrays with toArray() and walking them.
+    if (array && array.values instanceof Float64Array) {
+        return flatten(array.values, output)
+    }
+
     const iterable = array && typeof array.toArray === 'function' ? array.toArray() : array
 
     let flat = output
