@@ -231,3 +231,56 @@ describe('Shoak smell', () => {
         assert.strictEqual(new World({frenzySize: 1}, {seed: 1}).scent, null)
     })
 })
+
+describe('Shoak think interval', () => {
+    it('looks and runs its brain once every shoakThinkInterval ticks, spread over the ticks by id', () => {
+        const world = new World({frenzySize: 6, schoolSize: 2, shoakThinkInterval: 3}, {seed: 3})
+        /** @type {Map<any, number[]>} */
+        const thinkTicks = new Map()
+
+        for (const shoak of world.frenzy.population()) {
+            const evaluate = shoak.brain.evaluate.bind(shoak.brain)
+            thinkTicks.set(shoak, [])
+            shoak.brain.evaluate = (/** @type {any[]} */ ...args) => {
+                /** @type {number[]} */ (thinkTicks.get(shoak)).push(world.tick)
+                return evaluate(...args)
+            }
+        }
+
+        for (let i = 0; i < 12; i++) world.step()
+
+        const phases = new Set()
+        for (const ticks of thinkTicks.values()) {
+            assert.strictEqual(ticks.length, 4, `thought at ${ticks}`)
+            assert.deepStrictEqual(ticks.slice(1).map((t, i) => t - ticks[i]), [3, 3, 3])
+            phases.add(ticks[0] % 3)
+        }
+        assert.strictEqual(phases.size, 3, 'not every shoak thinks on the same tick')
+    })
+
+    it('keeps steering with its last decision between thinks', () => {
+        const world = new World({frenzySize: 1, schoolSize: 1, shoakThinkInterval: 4}, {seed: 3})
+        const shoak = world.frenzy.population()[0]
+        let calls = 0
+        shoak.decide = () => {
+            calls++
+            shoak.brainSpeed = 5
+            shoak.brainTurn = 0.1
+        }
+        shoak.currentAge = -shoak.thinkPhase // think on the first call
+
+        const turns = []
+        for (let i = 0; i < 4; i++) {
+            const before = shoak.velocity.heading()
+            shoak.think()
+            shoak.update()
+            shoak.currentAge++
+            turns.push(shoak.velocity.heading() - before)
+        }
+
+        assert.strictEqual(calls, 1)
+        // Steering is a force on a heavy body, so the heading does not jump by the full 0.1 rad, but it keeps
+        // turning the same way every tick from the one decision (going straight would read 0).
+        for (const turn of turns) assert.ok(turn > 0.005, `turns ${turns}`)
+    })
+})

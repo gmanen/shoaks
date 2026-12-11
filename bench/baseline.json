@@ -12,6 +12,8 @@
     "world.step (30 shoak brains, 150 hybrid foishes)": 9.0528,
     "world.step (30 shoak brains, 150 brain foishes)": 8.1712,
     "world.step (30 shoak brains, 150 hybrid foishes, shoaks see shoaks)": 10.5457,
-    "world.step (30 shoak brains, 150 hybrid foishes, shoaks see shoaks + occlusion)": 9.2579
+    "world.step (30 shoak brains, 150 hybrid foishes, shoaks see shoaks + occlusion)": 9.2579,
+    "world.step (500 shoak brains thinking every 1, 500 foishes)": 78.1427,
+    "world.step (500 shoak brains thinking every 4, 500 foishes)": 21.0781
   }
 }

@@ -115,6 +115,7 @@ const Shoak = (world, id, brain, shoakColor) => {
     const fov = params.shoakFov
     const resolution = params.shoakResolution
     const sightChannels = shoakSightChannels(params)
+    const thinkInterval = Math.max(1, Math.floor(params.shoakThinkInterval))
 
     if (!brain) {
         // The conv net reads the rays. Everything that is not a direction (hunger, memory, smell) goes straight
@@ -159,6 +160,12 @@ const Shoak = (world, id, brain, shoakColor) => {
         neuralNetResults: [],
         neuralNetFrame: 0,
 
+        /** Thinks when (currentAge + thinkPhase) % shoakThinkInterval is 0: spreads the thinking shoaks over ticks */
+        thinkPhase: id % thinkInterval,
+        /** The last decision, kept between thinks: speed and turn relative to the heading */
+        brainSpeed: baseSpeed,
+        brainTurn: 0,
+
         // Memory (params.shoakMemory): last tick's outputs, squashed into -1..1 by tanh
         lastSpeedOutput: 0,
         lastTurnOutput: 0,
@@ -167,9 +174,9 @@ const Shoak = (world, id, brain, shoakColor) => {
         /** Blind stretches of at least LOST_SIGHT_TICKS that ended with a foish in sight, and their total length */
         reacquisitions: 0,
         reacquireTicks: 0,
-        /** Ticks spent seeing nothing, over the whole life */
+        /** Looks (thinks) that saw nothing, over the whole life; one per tick when shoakThinkInterval is 1 */
         blindTotal: 0,
-        /** Ticks it thought (so looked), the denominator of the blind share */
+        /** Times it thought (so looked), the denominator of the blind share */
         thinkTicks: 0,
         /** Sum and sum of squares of the turn while blind: their SD tells circling (0) from searching */
         blindTurnSum: 0,
@@ -192,7 +199,33 @@ const Shoak = (world, id, brain, shoakColor) => {
     }
 
     const shoakBehaviors = self => ({
+        /**
+         * Every `shoakThinkInterval` ticks the shoak looks and its brain decides a speed and a turn; in between it
+         * keeps steering with that decision, relative to its current heading (so it keeps turning at the same
+         * rate). The brain is most of the cost of a tick, so thinking every N ticks makes N times more shoaks
+         * affordable; the price is a reaction time of up to N ticks.
+         * @param {boolean} [shouldLogOutputs]
+         */
         think: (shouldLogOutputs = false) => {
+            if ((self.currentAge + self.thinkPhase) % thinkInterval === 0) {
+                self.decide(shouldLogOutputs)
+            }
+
+            const computed = Vec2.fromAngle(self.velocity.heading(), self.brainSpeed)
+            computed.rotate(self.brainTurn)
+            self.steer(computed, Infinity)
+
+            if (world.debug && self.debugDraw) {
+                self.debugDraw.heading = self.velocity.heading()
+                self.debugDraw.desiredHeading = computed.heading()
+            }
+        },
+
+        /**
+         * One look and one brain pass: sets brainSpeed and brainTurn, and the sight, memory and turn stats.
+         * @param {boolean} [shouldLogOutputs]
+         */
+        decide: (shouldLogOutputs = false) => {
             const channels = self.seeChannels(world.qtree, sightChannels, params.sightOcclusion, self.sight)
             // The foish channel drives the blind stats: "blind" means no prey in sight, rivals or not.
             const sight = channels[0]
@@ -208,7 +241,8 @@ const Shoak = (world, id, brain, shoakColor) => {
                 }
                 self.blindTicks = 0
             } else {
-                self.blindTicks++
+                // In ticks, not looks: the stats threshold and the memory clock keep their meaning at any interval.
+                self.blindTicks += thinkInterval
                 self.blindTotal++
             }
 
@@ -273,14 +307,8 @@ const Shoak = (world, id, brain, shoakColor) => {
                 self.angleSD = Math.sqrt(self.angles.reduce((sum, value) => {return sum + (value - mean) * (value - mean)}, 0) / (self.angles.length - 1))
             }
 
-            const computed = Vec2.fromAngle(self.velocity.heading(), mag)
-            computed.rotate(direction)
-            self.steer(computed, Infinity)
-
-            if (world.debug && self.debugDraw) {
-                self.debugDraw.heading = self.velocity.heading()
-                self.debugDraw.desiredHeading = computed.heading()
-            }
+            self.brainSpeed = mag
+            self.brainTurn = direction
         },
 
         eat: () => {

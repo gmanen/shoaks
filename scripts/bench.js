@@ -88,6 +88,17 @@ const cases = [
             return () => { world.step() }
         },
     })),
+    // Roadmap task 12's target: 500 brains in a 60 fps frame (16 ms). Thinking every 4 ticks makes each tick
+    // run about a quarter of the brains; 500 flocking foishes keep the rest of the tick small.
+    ...[1, 4].map(shoakThinkInterval => ({
+        name: `world.step (500 shoak brains thinking every ${shoakThinkInterval}, 500 foishes)`,
+        opsPerSample: 1,
+        setup: () => {
+            const world = new World({frenzySize: 500, schoolSize: 1, foishMode: 'flock', shoakThinkInterval}, {seed: 1})
+            for (let i = 0; i < 20; i++) world.step()
+            return () => { world.step() }
+        },
+    })),
     ...['hybrid', 'brain'].map(foishMode => ({
         name: `world.step (30 shoak brains, 150 ${foishMode} foishes)`,
         opsPerSample: 5,
