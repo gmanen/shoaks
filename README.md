@@ -8,7 +8,7 @@ Flocking, a quadtree, the CNN layers and the GA are all hand-written, as a way t
 
 ```bash
 yarn install
-yarn dev          # browser app on http://localhost:5173 (add ?seed=42 to replay a run)
+yarn dev          # browser app on http://localhost:5173 (add ?seed=42 to replay a run; LIVE_RELOAD=1 for live reload)
 yarn sim --seed 42 --ticks 20000   # headless run, prints stats
 yarn verify       # lint, type check, tests, build
 yarn bench        # benchmarks against bench/baseline.json

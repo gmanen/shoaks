@@ -28,7 +28,7 @@ init scale, what this gradient is, why this selection scheme), not the syntax.
 | `yarn sim --ticks 1500 --check` | Smoke test used in CI: fails on exceptions or non-finite weights |
 | `yarn report runs/before.json runs/after.json` | Static HTML page of per-generation curves (`runs/report.html`); no files = every `runs/*.json`, `--smooth N` for a trailing mean |
 | `yarn bench` | Benchmarks, compared against `bench/baseline.json` (`--save` to update, `--filter` to select) |
-| `yarn dev` | Vite dev server for the browser app |
+| `yarn dev` | Vite dev server for the browser app. Live reload is off so a hidden tab is never reloaded; `LIVE_RELOAD=1 yarn dev` turns it on |
 
 Note: `yarn check` is a built-in Yarn 1 command, which is why ours is called `verify`.
 

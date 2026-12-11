@@ -322,6 +322,16 @@ export default class World {
         })
     }
 
+    /**
+     * Number of the cohort being filled right now: 1 until `size` individuals of the species have died, then 2...
+     * This is the "generation" of the reports and the page. `population.generation` only moves on extinction,
+     * which refilling populations almost never reach, so it is not a useful clock.
+     * @param {'shoak' | 'foish'} species
+     */
+    cohort(species) {
+        return this.cohortCount[species] + 1
+    }
+
     /** All brains alive right now (flock foishes have none), for sanity checks such as NaN detection. */
     *brains() {
         for (const individual of this.frenzy.population()) yield individual.brain

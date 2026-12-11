@@ -60,7 +60,7 @@ new p5(sketch => {
         sketch.strokeWeight(1)
         sketch.stroke(255)
         sketch.fill(255)
-        sketch.text('Generation: ' + world.frenzy.generation, 5, topDownHeight - 5)
+        sketch.text('Generation: ' + world.cohort('shoak'), 5, topDownHeight - 5)
         sketch.text('Alive: ' + world.frenzy.population().length, 5, topDownHeight - 20)
         sketch.text('Current best: ' + (world.frenzy.aliveBest ? world.frenzy.aliveBest.score : 0).toFixed(2), 5, topDownHeight - 35)
         sketch.text('All time best: ' + world.frenzy.allTimeBest.toFixed(2), 5, topDownHeight - 50)
