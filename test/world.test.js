@@ -60,6 +60,20 @@ describe('World', () => {
         }
     })
 
+    it('counts the cohort in progress, which advances while the breeding generation stays put', () => {
+        const world = new World({frenzySize: 5}, {seed: 1})
+        assert.strictEqual(world.cohort('shoak'), 1)
+        assert.strictEqual(world.cohort('foish'), 1)
+
+        for (let i = 0; i < 1500; i++) world.step()
+
+        const closed = world.history.filter(g => g.species === 'shoak').length
+        assert.ok(closed >= 2)
+        // The cohort being filled is the one after the last recorded one.
+        assert.strictEqual(world.cohort('shoak'), closed + 1)
+        assert.ok(world.cohort('shoak') > world.frenzy.generation, 'the page used to show frenzy.generation, stuck at 1')
+    })
+
     it('keeps every motile inside the world', () => {
         const world = run(4, 300)
         for (const motile of [...world.frenzy.population(), ...world.school.population()]) {
