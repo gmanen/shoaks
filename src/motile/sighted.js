@@ -20,6 +20,14 @@ export const rayCount = (fov, resolution) => {
 
 export const canSee = (self) => ({
     /**
+     * The rays' angles for this agent's fov and resolution, built by the first see(). Declared here, with the
+     * agent, rather than added by that first call: an object that grows a property later changes shape, and
+     * the engine then optimizes every access to the agent less well (measured: about 10% slower ticks).
+     * @type {{fov: number, resolution: number, rayOffsets: number[], rayVectors: Vec2[]} | null}
+     */
+    rayCache: null,
+
+    /**
      * Cast the rays and return, for each one, how close the first thing it hits is: 1 touching, 0 nothing in range.
      * @param {any} qtree
      * @param {string[]} [types] what the rays can hit; anything else is transparent
@@ -43,15 +51,26 @@ export const canSee = (self) => ({
         const angleStepDegrees = 1 / self.resolution
         const angleStep = radians(angleStepDegrees)
 
-        const rayVectors = []
-        const rayOffsets = []
+        // The rays' angles relative to the heading only depend on the field of view and the resolution, so they
+        // are worked out once per agent (again only if either changes) instead of once per look.
+        if (!self.rayCache || self.rayCache.fov !== self.fov || self.rayCache.resolution !== self.resolution) {
+            const offsets = []
+            const vectors = []
 
-        for (let angle = -self.fov / 2; angle < self.fov / 2; angle += angleStepDegrees) {
-            const offset = radians(angle)
+            for (let angle = -self.fov / 2; angle < self.fov / 2; angle += angleStepDegrees) {
+                const offset = radians(angle)
 
-            rayOffsets.push(offset)
-            rayVectors.push(Vec2.fromAngle(offset, 1))
+                offsets.push(offset)
+                vectors.push(Vec2.fromAngle(offset, 1))
+            }
+
+            self.rayCache = {fov: self.fov, resolution: self.resolution, rayOffsets: offsets, rayVectors: vectors}
         }
+
+        /** @type {number[]} */
+        const rayOffsets = self.rayCache.rayOffsets
+        /** @type {Vec2[]} */
+        const rayVectors = self.rayCache.rayVectors
 
         const heading = self.velocity.heading()
         const angleDelta = angleStep / 2
@@ -115,7 +134,8 @@ export const canSee = (self) => ({
          * reach rays on both sides of the seam: its angle is also tried shifted by +-360 degrees.
          * @type {{point: any, radius: number, centerDistance: number}[][]}
          */
-        const raysCandidates = rayOffsets.map(() => [])
+        // Filled lazily: most rays have no candidate at all, and an empty array per ray per look was garbage.
+        const raysCandidates = new Array(rayOffsets.length).fill(null)
 
         const firstRayFrom = (angle) => {
             let low = 0
@@ -144,32 +164,57 @@ export const canSee = (self) => ({
 
                 for (let i = firstRayFrom(center - reach); i < rayOffsets.length && rayOffsets[i] <= center + reach; i++) {
                     // A disc so wide it reaches a ray from both sides of the seam is listed once.
-                    if (raysCandidates[i][raysCandidates[i].length - 1] !== candidate) {
-                        raysCandidates[i].push(candidate)
+                    const list = raysCandidates[i]
+
+                    if (list === null) {
+                        raysCandidates[i] = [candidate]
+                    } else if (list[list.length - 1] !== candidate) {
+                        list.push(candidate)
                     }
                 }
             }
         }
 
+        // A ray with no candidate sees nothing (0), so the geometry (rotated ray, segment, intersection tests) is
+        // skipped for it, unless something draws the rays (POV scene, debug view) and needs the ray's angle.
+        const drawing = Boolean(debugRays) || Array.isArray(storedSight)
+
         for (let i = 0; i < rayVectors.length; i++) {
+            const rayCandidates = raysCandidates[i]
+
+            if (rayCandidates === null && !drawing) {
+                sight.push(0)
+
+                if (Array.isArray(hitTypes)) {
+                    hitTypes.push(null)
+                }
+
+                continue
+            }
+
             const rayVector = rayVectors[i].copy().rotate(heading)
-            const rayDirection = rayVector.copy().setMag(self.sightRadius)
-            const rayLine = new Line(
-                self.position,
-                new Vec2(self.position.x + rayDirection.x, self.position.y + rayDirection.y)
-            )
+            let rayLine = null
+
+            if (rayCandidates !== null) {
+                const rayDirection = rayVector.copy().setMag(self.sightRadius)
+                rayLine = new Line(
+                    self.position,
+                    new Vec2(self.position.x + rayDirection.x, self.position.y + rayDirection.y)
+                )
+            }
+
             let closest = self.sightRadius
             let closestPoint = null
             let intersectingColor = null
             let intersectingType = null
             let hasHit = false
 
-            for (const {point, radius, centerDistance} of raysCandidates[i]) {
+            for (const {point, radius, centerDistance} of rayCandidates || []) {
                 if (centerDistance - radius > self.sightRadius || centerDistance - radius >= closest) {
                     continue
                 }
 
-                for (const intersectingPoint of rayLine.intersectsShape(point.shape)) {
+                for (const intersectingPoint of /** @type {Line} */ (rayLine).intersectsShape(point.shape)) {
                     const d = dist(self.position.x, self.position.y, intersectingPoint.x, intersectingPoint.y)
 
                     if (d < closest) {

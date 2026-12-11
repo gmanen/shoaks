@@ -51,7 +51,7 @@ export default class Brain {
             throw new Error('Brain expects ' + this.additionalInputs + ' additional inputs, got ' + extras.length)
         }
 
-        const convInput = inputArray instanceof Volume ? inputArray : new Volume(inputArray)
+        const convInput = inputArray instanceof Volume ? inputArray : this.fillConvInput(inputArray)
         if (this.flattenBuffer.length !== this.flattenedConvSize) {
             this.flattenBuffer = new Float64Array(this.flattenedConvSize)
         }
@@ -72,6 +72,27 @@ export default class Brain {
         }
 
         return flatten(this.denseNet.predict(this.denseInput))
+    }
+
+    /**
+     * Copies the sight into a Volume kept between calls, instead of building a new one per think.
+     * @param {number[] | number[][]} sight one array of rays, or one per channel
+     * @returns {Volume}
+     */
+    fillConvInput(sight) {
+        const channels = typeof sight[0] !== 'number' ? /** @type {number[][]} */ (sight) : [/** @type {number[]} */ (sight)]
+        const width = channels[0].length
+
+        if (!this.convInput || this.convInput.width !== width || this.convInput.depth !== channels.length) {
+            this.convInput = new Volume(width, 1, channels.length, 0.0)
+        }
+
+        // Channel c fills values[c * width ...]: the flat layout of a [width x 1 x channels] Volume.
+        for (let c = 0; c < channels.length; c++) {
+            this.convInput.values.set(channels[c], c * width)
+        }
+
+        return this.convInput
     }
 
     clone() {

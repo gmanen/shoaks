@@ -83,8 +83,11 @@ finishes it.
   _Done when:_ `yarn bench` forward pass is faster with identical outputs.
   Done: `Volume.values` is one flat array and `data[d][h]` rows are views into it. Forward pass 0.52 -> 0.13 ms,
   seeded runs bit-identical. Float64, not Float32: Float32 rounds differently, so old seeds would not replay.
-- [ ] **11. Fewer allocations per tick** (reuse vectors, buffers, sight arrays).
+- [x] **11. Fewer allocations per tick** (reuse vectors, buffers, sight arrays).
   _Done when:_ `yarn bench` tick time drops at 100 brains.
+  Done: one conv input Volume per brain, ray angles cached per agent, no geometry for rays with nothing near
+  them. Scavenges -29% at 100 brains, ticks 0-10% faster: garbage collection was only ~4% of a tick, so the
+  100-brain tick barely moves. The rest is conv maths (task 12).
 - [ ] **12. Batched brain evaluation** and a "think every N ticks" option.
   _Done when:_ 500 brains under 16 ms per tick.
 - [ ] **13. Render profiling.** `yarn bench` only times `world.step`. Measure draw time against step time in
