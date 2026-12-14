@@ -814,15 +814,21 @@ describe('Flat forward pass matches the nested reference exactly', function () {
         return out
     }
 
-    for (const [stride, padding] of [[1, 0], [1, 1], [2, 1]]) {
-        it('Conv1D, 3 channels, stride ' + stride + ', padding ' + padding, function () {
+    // The layer computes several outputs at once (two kernels x four steps, see feedForward) and falls back
+    // to one at a time for the leftovers and the padded edges, so the shapes cover: widths that are and are not
+    // a multiple of the block, an odd number of kernels, one channel, stride 2 and padding.
+    for (const [stride, padding, width, channels, nbKernels] of [
+        [1, 0, 9, 3, 4], [1, 1, 9, 3, 4], [2, 1, 9, 3, 4],
+        [1, 0, 14, 1, 5], [1, 1, 15, 2, 3], [2, 0, 21, 3, 7], [1, 2, 6, 2, 1],
+    ]) {
+        it(`Conv1D, ${channels} channels, ${nbKernels} kernels, width ${width}, stride ${stride}, padding ${padding}`, function () {
             // Awkward non-integer values, so a different summation order would show in the last bits.
             const wave = (/** @type {number} */ n, /** @type {number} */ phase) => Array.from({length: n}, (_, i) => Math.sin(i * 1.7 + phase) * 0.37)
-            const input = [wave(9, 0), wave(9, 1), wave(9, 2)]
-            const kernels = [0, 1, 2, 3].map(k => [wave(3, k + 3), wave(3, k + 4), wave(3, k + 5)])
-            const biases = wave(4, 9)
+            const input = Array.from({length: channels}, (_, c) => wave(width, c))
+            const kernels = Array.from({length: nbKernels}, (_, k) => Array.from({length: channels}, (_, c) => wave(3, k + c + 3)))
+            const biases = wave(nbKernels, 9)
             const layer = new Convolution1DLayer({
-                nbKernels: 4, kernelSize: 3, stride, padding, inputShape: [9, 1, 3],
+                nbKernels, kernelSize: 3, stride, padding, inputShape: [width, 1, channels],
                 weights: kernels.map(kernel => new Volume(kernel)),
                 biases: new Volume(biases)
             })
@@ -830,6 +836,28 @@ describe('Flat forward pass matches the nested reference exactly', function () {
             const output = layer.feedForward(new Volume(input))
 
             assert.deepStrictEqual(output.toArray().map(plane => plane[0]), referenceConv(input, kernels, biases, stride, padding))
+        })
+    }
+
+    for (const nbNeurons of [1, 3, 4, 5, 8, 9]) {
+        it(`Fully connected, ${nbNeurons} neurons, sums each neuron in input order`, function () {
+            const wave = (/** @type {number} */ n, /** @type {number} */ phase) => Array.from({length: n}, (_, i) => Math.sin(i * 1.7 + phase) * 0.37)
+            const input = wave(23, 0.5)
+            const weights = Array.from({length: nbNeurons}, (_, n) => wave(23, n + 1))
+            const biases = wave(nbNeurons, 7)
+            const layer = new FullyConnectedLayer({
+                nbNeurons, inputShape: [23, 1, 1],
+                weights: weights.map(row => new Volume(row)),
+                biases: new Volume(biases)
+            })
+
+            const expected = weights.map((row, n) => {
+                let sum = biases[n]
+                for (let i = 0; i < input.length; i++) sum += input[i] * row[i]
+                return sum
+            })
+
+            assert.deepStrictEqual(Array.from(layer.feedForward(new Volume(input)).values), expected)
         })
     }
 

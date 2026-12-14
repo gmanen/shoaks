@@ -98,12 +98,18 @@ finishes it.
   weights, so evaluating them together shares no work in plain JS (it would pay on a GPU). What is left at 500
   brains: conv maths (~25%), breeding (roulette `select` recomputes every fitness per birth, ~15%), quadtree.
   Ticked: the target is met at interval 8 (14 ms); getting it at interval 4 moved to task 25.
-- [ ] **25. Faster conv maths and selection.** At 500 brains a tick is about a quarter conv maths and about 15%
+- [x] **25. Faster conv maths and selection.** At 500 brains a tick is about a quarter conv maths and about 15%
   breeding, because roulette `select` recomputes every fitness for every birth. Compute the fitnesses once per
   breeding round and reuse them, and speed up the conv inner loops (hoisted indices, fewer bounds checks)
   without changing the summation order.
   _Done when:_ 500 brains with 500 foishes take under 16 ms per tick at `shoakThinkInterval=4` (`yarn bench`),
   and seeded runs are bit-identical to before.
+  Done: Conv1D computes two kernels x four steps at once (eight independent sums), the dense layer four
+  neurons at once. Each sum keeps its order, so outputs and seeded runs are bit-identical. The win is
+  instruction-level parallelism: one running sum makes the CPU wait for each addition before the next.
+  One brain pass 0.14 -> 0.04 ms; 500 brains every 4 ticks 25 -> 15.6 ms (bench, same machine), 30 brains
+  7.6 -> 3.7 ms. Selection was not changed: profiled, `select` is under 1% of a tick in these runs (the 15% was
+  not reproduced), so caching fitness would not show.
 - [ ] **13. Render profiling.** `yarn bench` only times `world.step`. Measure draw time against step time in
   the browser at 200, 2,000 and 10,000 agents.
   _Done when:_ the numbers are in the bench output or the learning report. They decide whether the renderer
