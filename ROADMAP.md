@@ -116,6 +116,12 @@ finishes it.
   `Float32Array` (x, y, heading, colour, radius per agent) each tick. p5 stays on the main thread because it
   can't run in a worker.
   _Done when:_ the UI holds 60 fps with 500 brains.
+  Worker in place (`src/sim/worker.js`, snapshots in `src/sim/snapshot.js`): the page asks for a snapshot once
+  per frame, positions travel as transferable `Float64Array`s (float32 would move some agents by a pixel), and
+  the worker keeps its own 60 ticks/s clock (or "Full speed"), so the run no longer depends on animation frames.
+  500 brains thinking every 4 ticks, 1,500 foishes, headless Chromium on a 4-core cloud machine: 46-56 fps
+  (was 23-27 fps). Left to confirm on a desktop: 60 fps, and that the run keeps going in a hidden tab
+  (headless browsers never hide a tab).
 - [x] **16. Upgrade p5 0.9 to 2.x from npm** and drop the CDN tag and the `p5.dom` addon (2.x includes it).
   Watch the breaking changes: async `setup()` replaces `preload()`, and `createVector()` no longer defaults
   to 3D. Move amCharts and Bootstrap to npm in the same spirit.

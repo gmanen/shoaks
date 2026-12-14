@@ -1,12 +1,12 @@
 /**
  * Browser entry point: UI controls, p5 canvases and the stats chart.
- * The simulation itself lives in src/sim/world.js and knows nothing about the browser.
+ * The simulation itself (src/sim/world.js) runs in a Web Worker (src/sim/worker.js), so it keeps going in a
+ * hidden tab. This page sends it settings and draws the snapshots it asks for once per frame.
  */
 import p5 from 'p5'
 import * as am4core from '@amcharts/amcharts4/core'
 import * as am4charts from '@amcharts/amcharts4/charts'
 import 'bootstrap/dist/css/bootstrap.min.css'
-import World from './sim/world.js'
 import {defaultParams, paramSpecs, paramGroups, paramApplies, resolveParams} from './sim/params.js'
 import {createDrawContext, drawShoaks, drawFoishes, drawPov, drawDebug, drawQuadtree, drawHighlight} from './render/draw.js'
 import {createFrameTimer, formatTimings} from './render/timing.js'
@@ -18,6 +18,7 @@ const povHeight = 400
 const settings = {
     displayPov: getParameter('displayPov', true),
     displayStats: getParameter('displayStats', false),
+    fullSpeed: getParameter('fullSpeed', false),
 }
 
 for (const name of Object.keys(defaultParams)) {
@@ -33,12 +34,21 @@ let debug = getParameter('debug', false)
 const seedParameter = new URLSearchParams(window.location.search).get('seed')
 let chosenSeed = seedParameter !== null ? parseInt(seedParameter, 10) : getParameter('seed', null)
 
-/** @type {World} */
-let world
+const simulation = new Worker(new URL('./sim/worker.js', import.meta.url), {type: 'module'})
+
+/** @type {import('./sim/snapshot.js').Snapshot | null} latest state received from the worker */
+let snapshot = null
+/** A snapshot request is on its way: ask for the next one only once it is answered, so requests never pile up */
+let awaitingSnapshot = false
+/** Seed and size of the world the worker runs, from its answer to 'init' */
+let running = null
+let ticksPerSecond = 0
+let currentCharted = 'aliveBest'
 
 /**
- * Step and draw times (roadmap task 13). The top-down sketch draws first in each frame, then the two POV
- * sketches; `drawThisFrame` adds up all three, and the next frame hands the total to the timer.
+ * Step and draw times (roadmap task 13). The step time is the worker's, per tick. The top-down sketch draws
+ * first in each frame, then the two POV sketches; `drawThisFrame` adds up all three, and the next frame hands
+ * the total to the timer.
  */
 const timer = createFrameTimer()
 let drawThisFrame = 0
@@ -47,8 +57,45 @@ const timingsElement = document.getElementById('timings')
 /** Show the timings under the canvas twice a second, with the raw numbers as data-* for `yarn bench:render`. */
 function showTimings() {
     const summary = timer.summary()
-    timingsElement.textContent = formatTimings(summary)
+    timingsElement.textContent = formatTimings(summary) + ` · ${Math.round(ticksPerSecond)} ticks/s`
     for (const [key, value] of Object.entries(summary)) timingsElement.dataset[key] = String(value)
+    timingsElement.dataset.ticksPerSecond = String(ticksPerSecond)
+    if (snapshot) timingsElement.dataset.tick = String(snapshot.tick)
+}
+
+simulation.onmessage = event => {
+    const message = event.data
+    const error = document.getElementById('settings-error')
+
+    switch (message.type) {
+        case 'init':
+            if (message.error) {
+                error.textContent = 'These settings cannot run: ' + message.error + '. The previous simulation keeps running.'
+                error.style.display = 'block'
+            } else {
+                error.style.display = 'none'
+                running = {seed: message.seed, width: message.width, height: message.height}
+                snapshot = null
+            }
+            refreshSettingsState()
+            break
+        case 'snapshot':
+            awaitingSnapshot = false
+            // The worker answers in order, so after an 'init' answer every snapshot is of the new world
+            if (running) {
+                snapshot = message.snapshot
+                ticksPerSecond = message.ticksPerSecond
+                if (Number.isFinite(message.stepMs)) timer.addStep(message.stepMs)
+            }
+            break
+        case 'chart':
+            showChart(message.chart)
+            break
+        case 'crash':
+            error.textContent = 'The simulation stopped: ' + message.message
+            error.style.display = 'block'
+            break
+    }
 }
 
 new p5(sketch => {
@@ -67,7 +114,18 @@ new p5(sketch => {
         if (sketch.frameCount > 1) timer.addDraw(drawThisFrame)
         if (sketch.frameCount % 30 === 0) showTimings()
 
-        const {width: topDownWidth, height: topDownHeight} = world.params
+        // Ask for the state to draw next frame; this frame draws the latest one received
+        if (running && !awaitingSnapshot) {
+            awaitingSnapshot = true
+            simulation.postMessage({type: 'snapshot', pov: settings.displayPov && !debug})
+        }
+
+        if (!running || !snapshot) {
+            drawThisFrame = 0
+            return
+        }
+
+        const {width: topDownWidth, height: topDownHeight} = running
 
         if (sketch.width !== topDownWidth || sketch.height !== topDownHeight) {
             sketch.resizeCanvas(topDownWidth, topDownHeight)
@@ -76,42 +134,34 @@ new p5(sketch => {
 
         sketch.background(175)
 
-        const stepStart = performance.now()
-        world.step()
-        const stepEnd = performance.now()
-        timer.addStep(stepEnd - stepStart)
-
+        const {stats} = snapshot
         sketch.strokeWeight(1)
         sketch.stroke(255)
         sketch.fill(255)
-        sketch.text('Generation: ' + world.cohort('shoak'), 5, topDownHeight - 5)
-        sketch.text('Alive: ' + world.frenzy.population().length, 5, topDownHeight - 20)
-        sketch.text('Current best: ' + (world.frenzy.aliveBest ? world.frenzy.aliveBest.score : 0).toFixed(2), 5, topDownHeight - 35)
-        sketch.text('All time best: ' + world.frenzy.allTimeBest.toFixed(2), 5, topDownHeight - 50)
-        sketch.text('Frame rate: ' + Math.round(sketch.frameRate()), 5, topDownHeight - 65)
-        sketch.text('Seed: ' + world.seed, 5, topDownHeight - 80)
+        sketch.text('Generation: ' + stats.cohort, 5, topDownHeight - 5)
+        sketch.text('Alive: ' + stats.alive, 5, topDownHeight - 20)
+        sketch.text('Current best: ' + stats.currentBest.toFixed(2), 5, topDownHeight - 35)
+        sketch.text('All time best: ' + stats.allTimeBest.toFixed(2), 5, topDownHeight - 50)
+        sketch.text('Frame rate: ' + Math.round(sketch.frameRate()) + ' · ticks/s: ' + Math.round(ticksPerSecond), 5, topDownHeight - 65)
+        sketch.text('Seed: ' + running.seed, 5, topDownHeight - 80)
 
         // Drawing the top down scene
-        drawShoaks(ctx, world.frenzy.population())
-        drawFoishes(ctx, world.school.population())
+        drawShoaks(ctx, snapshot.shoaks)
+        drawFoishes(ctx, snapshot.foishes)
 
-        if (debug) {
-            drawQuadtree(sketch, world.qtree)
+        if (snapshot.debug) {
+            drawQuadtree(sketch, snapshot.debug.quadtree)
 
-            for (const shoak of world.frenzy.population()) {
+            for (const shoak of snapshot.debug.shoaks) {
                 drawDebug(sketch, shoak)
             }
         }
 
-        if (world.frenzy.aliveBest) {
-            drawHighlight(sketch, world.frenzy.aliveBest)
+        for (const best of snapshot.highlights) {
+            drawHighlight(sketch, best)
         }
 
-        if (world.school.aliveBest) {
-            drawHighlight(sketch, world.school.aliveBest)
-        }
-
-        drawThisFrame = (stepStart - frameStart) + (performance.now() - stepEnd)
+        drawThisFrame = performance.now() - frameStart
     }
 })
 
@@ -127,15 +177,9 @@ for (const container of ['shoak-pov-sketch', 'foish-pov-sketch']) {
             const start = performance.now()
             sketch.background(175)
 
-            if (!world) return
+            if (!snapshot || !snapshot.pov) return
 
-            let best = null
-
-            if (sketch.canvas.parentElement.id.startsWith('shoak')) {
-                best = world.frenzy.aliveBest
-            } else if (sketch.canvas.parentElement.id.startsWith('foish')) {
-                best = world.school.aliveBest
-            }
+            const best = sketch.canvas.parentElement.id.startsWith('shoak') ? snapshot.pov.shoak : snapshot.pov.foish
 
             if (best && settings.displayPov) {
                 drawPov(ctx, best, povWidth, povHeight)
@@ -147,8 +191,8 @@ for (const container of ['shoak-pov-sketch', 'foish-pov-sketch']) {
 }
 
 /**
- * Build a new world from the current settings. A combination the simulation refuses (say too few rays for the
- * brain's conv layers) is shown above the settings, and the running world is kept.
+ * Ask the worker for a new world from the current settings. A combination the simulation refuses (say too few
+ * rays for the brain's conv layers) is shown above the settings, and the running world is kept.
  */
 function init() {
     const params = {}
@@ -164,17 +208,8 @@ function init() {
     }
 
     const seed = chosenSeed !== null && Number.isFinite(chosenSeed) ? chosenSeed : Math.floor(Math.random() * 2147483647)
-    const error = document.getElementById('settings-error')
 
-    try {
-        world = new World(params, {seed, debug})
-        error.style.display = 'none'
-    } catch (exception) {
-        error.textContent = 'These settings cannot run: ' + exception.message + '. The previous simulation keeps running.'
-        error.style.display = 'block'
-    }
-
-    refreshSettingsState()
+    simulation.postMessage({type: 'init', params, seed, debug})
 }
 
 function getParameter(name, defaultValue) {
@@ -298,7 +333,7 @@ function refreshSettingsState() {
         cell.querySelector('.param-requirement').textContent = applies ? '' : requirementText(name)
     }
 
-    document.getElementById('seed-input').placeholder = world && chosenSeed === null ? 'random (' + world.seed + ')' : 'random'
+    document.getElementById('seed-input').placeholder = running && chosenSeed === null ? 'random (' + running.seed + ')' : 'random'
 }
 
 const chart = am4core.create("chart", am4charts.XYChart)
@@ -316,27 +351,16 @@ angleSeries.dataFields.valueY = "angle"
 angleSeries.dataFields.valueX = "frame"
 chart.legend = new am4charts.Legend()
 
-let currentCharted = 'aliveBest'
-
+/** Ask the worker for the brain outputs of the best living shoak, or of a dead one by rank */
 function refreshChart(toChart) {
-    const chartTitle = document.getElementById('chart-title')
+    simulation.postMessage({type: 'chart', which: toChart})
+}
 
-    if ('aliveBest' === toChart && world.frenzy.aliveBest) {
-        chart.data = world.frenzy.aliveBest.neuralNetResults
+function showChart(result) {
+    if (!result) return
 
-        chartTitle.innerHTML = 'Best alive shoak (fitness: '+world.frenzy.aliveBest.fitness().toFixed(2)+')'
-    } else if ('aliveBest' !== toChart) {
-        const corpses = world.frenzy.graveyard.corpses.sort((a, b) => b.fitness() - a.fitness())
-
-        if (corpses.length) {
-            if (toChart >= corpses.length) {
-                toChart = corpses.length - 1
-            }
-
-            chart.data = corpses[toChart].neuralNetResults
-            chartTitle.innerHTML = 'Dead shoak '+(toChart+1)+' / '+corpses.length+' (fitness: '+corpses[toChart].fitness().toFixed(2)+')'
-        }
-    }
+    chart.data = result.data
+    document.getElementById('chart-title').textContent = result.title
 }
 
 (function () {
@@ -360,6 +384,14 @@ function refreshChart(toChart) {
     document.getElementById('display-pov').addEventListener('change', (event) => {
         setParameter('displayPov', event.target.checked)
         document.getElementById('pov-container').style.display = event.target.checked ? 'flex' : 'none'
+    })
+
+    document.getElementById('full-speed').checked = settings.fullSpeed
+    simulation.postMessage({type: 'speed', fullSpeed: settings.fullSpeed})
+
+    document.getElementById('full-speed').addEventListener('change', (event) => {
+        setParameter('fullSpeed', event.target.checked)
+        simulation.postMessage({type: 'speed', fullSpeed: event.target.checked})
     })
 
     document.getElementById('display-stats').addEventListener('change', (event) => {
@@ -408,7 +440,7 @@ function refreshChart(toChart) {
         event.preventDefault()
 
         if ('aliveBest' === currentCharted) {
-            currentCharted = world.frenzy.graveyard.corpses.length - 1
+            currentCharted = (snapshot ? snapshot.stats.corpses : 0) - 1
         } else {
             currentCharted--
 
@@ -428,7 +460,7 @@ function refreshChart(toChart) {
         } else {
             currentCharted++
 
-            if (currentCharted >= world.frenzy.graveyard.corpses.length) {
+            if (currentCharted >= (snapshot ? snapshot.stats.corpses : 0)) {
                 currentCharted = 'aliveBest'
             }
         }

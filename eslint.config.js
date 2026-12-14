@@ -46,6 +46,11 @@ export default [
         rules: {'no-restricted-properties': 'off'},
     },
     {
+        // The simulation's thread: worker globals (postMessage, MessageChannel), still no window or document
+        files: ['src/sim/worker.js'],
+        languageOptions: {globals: {...globals.worker}},
+    },
+    {
         files: ['src/sketch.js', 'src/render/**/*.js'],
         languageOptions: {globals: {...globals.browser}},
     },
