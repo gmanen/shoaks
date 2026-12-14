@@ -43,6 +43,8 @@ finishes it.
   _Status (Dec 10):_ inputs, stats and `yarn sim --probe` are in; evolved shoaks do vary their blind turn, but on 5
   seeds they find unseen prey no faster. Blind spells nearly always end in a sighting in today's world, so the GA
   gets no reward for searching. Open until a change (environment, fitness or RL) makes searching pay.
+  _Deferred (owner's call, Dec 14):_ left open until phase 4. RL learns within a lifetime, so it is the better
+  place to discover search; no environment or fitness change is planned for it before then.
 - [ ] **7. Smell, as two nostrils.** Keep a coarse foish-density grid (cells of about 50 px, rebuilt each tick
   from the foish positions) and sample it at two points ahead of the head, slightly left and right. The two
   values are extra brain inputs; their difference is a gradient to follow, as a real shark does. Behind a
@@ -53,6 +55,7 @@ finishes it.
   _Status (Dec 10):_ grid, nostrils and tests are in (inputs: strength and left/right contrast, 600 px range). A
   hand-written smell follower finds 91% of unseen prey against 56% going straight, but evolved shoaks don't learn to
   use it yet (same reason as task 6). Grid rebuild costs 0.11 ms per tick.
+  _Deferred (owner's call, Dec 14):_ left open until phase 4, with task 6.
 - [x] **23. Agents see everything, with sight channels.** Shoaks saw only foishes. Give them a second eye
   channel for other shoaks (`shoakSeesShoaks`), stacked as the depth of the conv input like the colour planes
   of an image, next to the [shoak, foish] channels thinking foishes already have. Add `sightOcclusion`: rays
