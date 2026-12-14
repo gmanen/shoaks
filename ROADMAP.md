@@ -94,10 +94,21 @@ finishes it.
   thinking every tick, 24 ms every 4, 19 ms every 5, 14 ms every 8. Batching left out: every brain has its own
   weights, so evaluating them together shares no work in plain JS (it would pay on a GPU). What is left at 500
   brains: conv maths (~25%), breeding (roulette `select` recomputes every fitness per birth, ~15%), quadtree.
-- [ ] **13. Render profiling.** `yarn bench` only times `world.step`. Measure draw time against step time in
+- [x] **13. Render profiling.** `yarn bench` only times `world.step`. Measure draw time against step time in
   the browser at 200, 2,000 and 10,000 agents.
   _Done when:_ the numbers are in the bench output or the learning report. They decide whether the renderer
   ever needs to change (see the note below).
+  Done: the page shows step and draw times under the canvas, and `yarn bench:render` prints them. Headless
+  Chromium, 10% shoaks with brains, flocking foishes, both POV views on:
+
+  | agents | step ms | draw ms | draw share | frame ms |
+  | --- | --- | --- | --- | --- |
+  | 200 | 7.8 | 1.2 | 14% | 16.7 |
+  | 2,000 | 17.5 | 1.4 | 7% | 22.6 |
+  | 10,000 | 75.6 | 2.6 | 3% | 85.2 |
+
+  Drawing stays well under 20% even counting the browser's own painting (frame minus step and draw, 3-10 ms),
+  so p5 stays.
 - [x] **14. Cheaper drawing in `src/render/draw.js`.** Cache the HSB colour strings and batch draws per colour.
   Today `color('hsba(...)')` is parsed once per agent per frame.
   _Done when:_ the render timing from task 13 drops, with the same picture.
