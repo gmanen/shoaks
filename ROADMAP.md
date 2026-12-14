@@ -88,12 +88,19 @@ finishes it.
   Done: one conv input Volume per brain, ray angles cached per agent, no geometry for rays with nothing near
   them. Scavenges -29% at 100 brains, ticks 0-10% faster: garbage collection was only ~4% of a tick, so the
   100-brain tick barely moves. The rest is conv maths (task 12).
-- [ ] **12. Batched brain evaluation** and a "think every N ticks" option.
+- [x] **12. Batched brain evaluation** and a "think every N ticks" option.
   _Done when:_ 500 brains under 16 ms per tick.
   Think interval done: `shoakThinkInterval` (default 1, unchanged runs). 500 brains with 500 foishes: 82 ms
   thinking every tick, 24 ms every 4, 19 ms every 5, 14 ms every 8. Batching left out: every brain has its own
   weights, so evaluating them together shares no work in plain JS (it would pay on a GPU). What is left at 500
   brains: conv maths (~25%), breeding (roulette `select` recomputes every fitness per birth, ~15%), quadtree.
+  Ticked: the target is met at interval 8 (14 ms); getting it at interval 4 moved to task 25.
+- [ ] **25. Faster conv maths and selection.** At 500 brains a tick is about a quarter conv maths and about 15%
+  breeding, because roulette `select` recomputes every fitness for every birth. Compute the fitnesses once per
+  breeding round and reuse them, and speed up the conv inner loops (hoisted indices, fewer bounds checks)
+  without changing the summation order.
+  _Done when:_ 500 brains with 500 foishes take under 16 ms per tick at `shoakThinkInterval=4` (`yarn bench`),
+  and seeded runs are bit-identical to before.
 - [ ] **13. Render profiling.** `yarn bench` only times `world.step`. Measure draw time against step time in
   the browser at 200, 2,000 and 10,000 agents.
   _Done when:_ the numbers are in the bench output or the learning report. They decide whether the renderer
@@ -103,8 +110,9 @@ finishes it.
   _Done when:_ the render timing from task 13 drops, with the same picture.
 - [ ] **15. Simulation in a Web Worker**, rendering from snapshots. The worker posts a transferable
   `Float32Array` (x, y, heading, colour, radius per agent) each tick. p5 stays on the main thread because it
-  can't run in a worker.
-  _Done when:_ the UI holds 60 fps with 500 brains.
+  can't run in a worker. A worker also keeps the simulation running while the tab is hidden: browsers pause
+  `requestAnimationFrame` there, so today the sim stops whenever the tab is in the background.
+  _Done when:_ the UI holds 60 fps with 500 brains, and the cohort count keeps rising while the tab is hidden.
 - [x] **16. Upgrade p5 0.9 to 2.x from npm** and drop the CDN tag and the `p5.dom` addon (2.x includes it).
   Watch the breaking changes: async `setup()` replaces `preload()`, and `createVector()` no longer defaults
   to 3D. Move amCharts and Bootstrap to npm in the same spirit.
