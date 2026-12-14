@@ -43,6 +43,8 @@ finishes it.
   _Status (Dec 10):_ inputs, stats and `yarn sim --probe` are in; evolved shoaks do vary their blind turn, but on 5
   seeds they find unseen prey no faster. Blind spells nearly always end in a sighting in today's world, so the GA
   gets no reward for searching. Open until a change (environment, fitness or RL) makes searching pay.
+  _Deferred (owner's call, Dec 14):_ left open until phase 4. RL learns within a lifetime, so it is the better
+  place to discover search; no environment or fitness change is planned for it before then.
 - [ ] **7. Smell, as two nostrils.** Keep a coarse foish-density grid (cells of about 50 px, rebuilt each tick
   from the foish positions) and sample it at two points ahead of the head, slightly left and right. The two
   values are extra brain inputs; their difference is a gradient to follow, as a real shark does. Behind a
@@ -53,6 +55,7 @@ finishes it.
   _Status (Dec 10):_ grid, nostrils and tests are in (inputs: strength and left/right contrast, 600 px range). A
   hand-written smell follower finds 91% of unseen prey against 56% going straight, but evolved shoaks don't learn to
   use it yet (same reason as task 6). Grid rebuild costs 0.11 ms per tick.
+  _Deferred (owner's call, Dec 14):_ left open until phase 4, with task 6.
 - [x] **23. Agents see everything, with sight channels.** Shoaks saw only foishes. Give them a second eye
   channel for other shoaks (`shoakSeesShoaks`), stacked as the depth of the conv input like the colour planes
   of an image, next to the [shoak, foish] channels thinking foishes already have. Add `sightOcclusion`: rays
@@ -88,12 +91,19 @@ finishes it.
   Done: one conv input Volume per brain, ray angles cached per agent, no geometry for rays with nothing near
   them. Scavenges -29% at 100 brains, ticks 0-10% faster: garbage collection was only ~4% of a tick, so the
   100-brain tick barely moves. The rest is conv maths (task 12).
-- [ ] **12. Batched brain evaluation** and a "think every N ticks" option.
+- [x] **12. Batched brain evaluation** and a "think every N ticks" option.
   _Done when:_ 500 brains under 16 ms per tick.
   Think interval done: `shoakThinkInterval` (default 1, unchanged runs). 500 brains with 500 foishes: 82 ms
   thinking every tick, 24 ms every 4, 19 ms every 5, 14 ms every 8. Batching left out: every brain has its own
   weights, so evaluating them together shares no work in plain JS (it would pay on a GPU). What is left at 500
   brains: conv maths (~25%), breeding (roulette `select` recomputes every fitness per birth, ~15%), quadtree.
+  Ticked: the target is met at interval 8 (14 ms); getting it at interval 4 moved to task 25.
+- [ ] **25. Faster conv maths and selection.** At 500 brains a tick is about a quarter conv maths and about 15%
+  breeding, because roulette `select` recomputes every fitness for every birth. Compute the fitnesses once per
+  breeding round and reuse them, and speed up the conv inner loops (hoisted indices, fewer bounds checks)
+  without changing the summation order.
+  _Done when:_ 500 brains with 500 foishes take under 16 ms per tick at `shoakThinkInterval=4` (`yarn bench`),
+  and seeded runs are bit-identical to before.
 - [x] **13. Render profiling.** `yarn bench` only times `world.step`. Measure draw time against step time in
   the browser at 200, 2,000 and 10,000 agents.
   _Done when:_ the numbers are in the bench output or the learning report. They decide whether the renderer
@@ -114,8 +124,9 @@ finishes it.
   _Done when:_ the render timing from task 13 drops, with the same picture.
 - [ ] **15. Simulation in a Web Worker**, rendering from snapshots. The worker posts a transferable
   `Float32Array` (x, y, heading, colour, radius per agent) each tick. p5 stays on the main thread because it
-  can't run in a worker.
-  _Done when:_ the UI holds 60 fps with 500 brains.
+  can't run in a worker. A worker also keeps the simulation running while the tab is hidden: browsers pause
+  `requestAnimationFrame` there, so today the sim stops whenever the tab is in the background.
+  _Done when:_ the UI holds 60 fps with 500 brains, and the cohort count keeps rising while the tab is hidden.
   Worker in place (`src/sim/worker.js`, snapshots in `src/sim/snapshot.js`): the page asks for a snapshot once
   per frame, positions travel as transferable `Float64Array`s (float32 would move some agents by a pixel), and
   the worker keeps its own 60 ticks/s clock (or "Full speed"), so the run no longer depends on animation frames.
