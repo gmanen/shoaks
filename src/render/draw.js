@@ -1,5 +1,5 @@
 /**
- * p5 drawing for the simulation. Reads the world, never changes it.
+ * p5 drawing for the simulation, from snapshots of the world (src/sim/snapshot.js) made by the simulation worker.
  * Everything here receives the p5 instance (`sketch`) explicitly, or a draw context that holds it: no globals.
  *
  * Two things keep a frame cheap:
@@ -11,6 +11,7 @@
  */
 import {map} from '../core/math.js'
 import {hsbColor} from './color.js'
+import {SHOAK_STRIDE, FOISH_STRIDE} from '../sim/snapshot.js'
 
 /**
  * Per-canvas drawing state. The colour cache lives here (one per p5 instance) rather than at module level,
@@ -36,42 +37,52 @@ const cachedColor = (ctx, hue, saturation, brightness) => {
     return color
 }
 
-/** Buckets agents by their hue, keeping each bucket in population order. */
-const groupByColor = agents => {
+/**
+ * Buckets agents by their hue, keeping each bucket in population order. Agents come as rows of a snapshot
+ * array (src/sim/snapshot.js), `stride` numbers each with the hue at `hueOffset`; a bucket holds row starts.
+ * @param {Float64Array} rows
+ * @param {number} stride
+ * @param {number} hueOffset
+ * @returns {Map<number, number[]>}
+ */
+const groupByColor = (rows, stride, hueOffset) => {
     const groups = new Map()
 
-    for (const agent of agents) {
-        const group = groups.get(agent.color)
+    for (let at = 0; at < rows.length; at += stride) {
+        const hue = rows[at + hueOffset]
+        const group = groups.get(hue)
 
-        if (group) group.push(agent)
-        else groups.set(agent.color, [agent])
+        if (group) group.push(at)
+        else groups.set(hue, [at])
     }
 
     return groups
 }
 
+/** @param {Float64Array} shoaks SHOAK_STRIDE numbers per shoak: x, y, radius, hue */
 export const drawShoaks = (ctx, shoaks) => {
     const {sketch} = ctx
 
     // An earlier version computed an opacity of 50-255 from the shoak's score, but passed it as a CSS alpha
     // (0-1), so it was always clamped to fully opaque. They stay opaque so the picture doesn't change.
-    for (const [hue, group] of groupByColor(shoaks)) {
+    for (const [hue, group] of groupByColor(shoaks, SHOAK_STRIDE, 3)) {
         const color = cachedColor(ctx, hue, 100, 80)
         sketch.stroke(color)
         sketch.fill(color)
 
-        for (const shoak of group) {
-            sketch.circle(Math.floor(shoak.position.x), Math.floor(shoak.position.y), shoak.radius * 2)
+        for (const at of group) {
+            sketch.circle(Math.floor(shoaks[at]), Math.floor(shoaks[at + 1]), shoaks[at + 2] * 2)
         }
     }
 }
 
+/** @param {Float64Array} foishes FOISH_STRIDE numbers per foish: hue, then x, y of each triangle corner */
 export const drawFoishes = (ctx, foishes) => {
     const {sketch} = ctx
 
     sketch.strokeWeight(1)
 
-    for (const [hue, group] of groupByColor(foishes)) {
+    for (const [hue, group] of groupByColor(foishes, FOISH_STRIDE, 0)) {
         const color = cachedColor(ctx, hue, 100, 80)
         sketch.stroke(color)
         sketch.fill(color)
@@ -79,9 +90,9 @@ export const drawFoishes = (ctx, foishes) => {
         // In TRIANGLES mode every three vertices make a separate triangle, so one shape holds the whole group
         sketch.beginShape(sketch.TRIANGLES)
 
-        for (const foish of group) {
-            for (const point of foish.shape) {
-                sketch.vertex(point.x, point.y)
+        for (const at of group) {
+            for (let corner = 0; corner < 3; corner++) {
+                sketch.vertex(foishes[at + 1 + corner * 2], foishes[at + 2 + corner * 2])
             }
         }
 
@@ -152,6 +163,7 @@ export const drawDebug = (sketch, motile) => {
     }
 }
 
+/** @param {import('../sim/snapshot.js').QuadtreeView} qtree */
 export const drawQuadtree = (sketch, qtree) => {
     sketch.stroke(255)
     sketch.strokeWeight(1)
@@ -159,12 +171,12 @@ export const drawQuadtree = (sketch, qtree) => {
     sketch.rectMode(sketch.CENTER)
     sketch.rect(qtree.boundary.x, qtree.boundary.y, qtree.boundary.w * 2, qtree.boundary.h * 2)
 
-    if (qtree.isSubdivided()) {
+    if (qtree.regions.length) {
         for (const region of qtree.regions) {
             drawQuadtree(sketch, region)
         }
     } else {
-        sketch.text(qtree.count(), qtree.boundary.x, qtree.boundary.y)
+        sketch.text(qtree.count, qtree.boundary.x, qtree.boundary.y)
     }
 }
 

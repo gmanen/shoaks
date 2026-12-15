@@ -38,14 +38,16 @@ Note: `yarn check` is a built-in Yarn 1 command, which is why ours is called `ve
 ```
 src/
   core/        random.js (seeded RNG), vec2.js (2D vectors), math.js (map/constrain/dist/radians)
-  sim/         world.js (all state + step()), params.js (every tunable: default + paramSpecs, which the page builds its controls from)
+  sim/         world.js (all state + step()), params.js (every tunable: default + paramSpecs, which the page builds its controls from),
+               worker.js (runs the World in a Web Worker for the page), snapshot.js (what the page draws), pacing.js
   motile/      motile.js (physics: steer, bounce, update), sighted.js (raycast vision),
                shoak.js, foish.js (agent factories), brain.js (CNN wrapper + GA operators)
   cnn/         hand-written layers: Conv1D, MaxPool1D, FC, ReLU, Sigmoid, Tanh, Softmax, Regression; Volume
   evolution/   population.js (selection, reproduction, generations), graveyard.js
   quadtree/    spatial index + Circle/Line/Rectangle shapes and ray intersection
-  render/      draw.js: p5 drawing, reads the world and never changes it
-  sketch.js    browser entry: UI controls, p5 canvases, amCharts stats chart
+  render/      draw.js: p5 drawing from snapshots; timing.js: step/draw timings shown under the canvas
+  sketch.js    browser entry: UI controls, p5 canvases, amCharts stats chart. It never holds the World: it sends
+               settings to the worker and draws the snapshot it asks for each frame, so hidden tabs keep running
 scripts/       sim.js (headless runner), bench.js (benchmarks), report.js + lib/report.js (learning report)
 test/          *.test.js, run by `node --test`
 ```
