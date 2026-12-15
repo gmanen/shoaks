@@ -9,6 +9,7 @@ import 'bootstrap/dist/css/bootstrap.min.css'
 import World from './sim/world.js'
 import {defaultParams, paramSpecs, paramGroups, paramApplies, resolveParams} from './sim/params.js'
 import {createDrawContext, drawShoaks, drawFoishes, drawPov, drawDebug, drawQuadtree, drawHighlight} from './render/draw.js'
+import {createFrameTimer, formatTimings} from './render/timing.js'
 
 const povWidth = 500
 const povHeight = 400
@@ -35,6 +36,21 @@ let chosenSeed = seedParameter !== null ? parseInt(seedParameter, 10) : getParam
 /** @type {World} */
 let world
 
+/**
+ * Step and draw times (roadmap task 13). The top-down sketch draws first in each frame, then the two POV
+ * sketches; `drawThisFrame` adds up all three, and the next frame hands the total to the timer.
+ */
+const timer = createFrameTimer()
+let drawThisFrame = 0
+const timingsElement = document.getElementById('timings')
+
+/** Show the timings under the canvas twice a second, with the raw numbers as data-* for `yarn bench:render`. */
+function showTimings() {
+    const summary = timer.summary()
+    timingsElement.textContent = formatTimings(summary)
+    for (const [key, value] of Object.entries(summary)) timingsElement.dataset[key] = String(value)
+}
+
 new p5(sketch => {
     const ctx = createDrawContext(sketch)
 
@@ -46,6 +62,11 @@ new p5(sketch => {
     }
 
     sketch.draw = function () {
+        const frameStart = performance.now()
+        timer.frameStart(frameStart)
+        if (sketch.frameCount > 1) timer.addDraw(drawThisFrame)
+        if (sketch.frameCount % 30 === 0) showTimings()
+
         const {width: topDownWidth, height: topDownHeight} = world.params
 
         if (sketch.width !== topDownWidth || sketch.height !== topDownHeight) {
@@ -55,7 +76,10 @@ new p5(sketch => {
 
         sketch.background(175)
 
+        const stepStart = performance.now()
         world.step()
+        const stepEnd = performance.now()
+        timer.addStep(stepEnd - stepStart)
 
         sketch.strokeWeight(1)
         sketch.stroke(255)
@@ -86,6 +110,8 @@ new p5(sketch => {
         if (world.school.aliveBest) {
             drawHighlight(sketch, world.school.aliveBest)
         }
+
+        drawThisFrame = (stepStart - frameStart) + (performance.now() - stepEnd)
     }
 })
 
@@ -98,6 +124,7 @@ for (const container of ['shoak-pov-sketch', 'foish-pov-sketch']) {
         }
 
         sketch.draw = function () {
+            const start = performance.now()
             sketch.background(175)
 
             if (!world) return
@@ -113,6 +140,8 @@ for (const container of ['shoak-pov-sketch', 'foish-pov-sketch']) {
             if (best && settings.displayPov) {
                 drawPov(ctx, best, povWidth, povHeight)
             }
+
+            drawThisFrame += performance.now() - start
         }
     }, container)
 }
