@@ -61,33 +61,118 @@ export default class Convolution1DLayer extends Layer {
         const inputWidth = input.width
         const inputDepth = input.depth
         const kernelSize = this.kernelSize
+        const stride = this.stride
+        const padding = this.padding
         const outputWidth = this.output.width
         const outputValues = this.output.values
         const biases = this.biases.values
 
-        for (let step = 0, offset = -this.padding; offset + kernelSize <= inputWidth + this.padding; step++, offset += this.stride) {
-            for (let kernelIndex = 0; kernelIndex < this.nbKernels; kernelIndex++) {
-                const weights = this.weights[kernelIndex].values
-                let sum = biases[kernelIndex]
+        // Kernel `step` starts reading the input at offset = step * stride - padding. Steps whose kernel lies
+        // wholly inside the input (no padding taps) are the "interior" ones: with padding 0, all of them.
+        let steps = 0
+        while ((steps * stride - padding) + kernelSize <= inputWidth + padding) steps++
+        const firstInterior = Math.min(steps, Math.ceil(padding / stride))
+        let endInterior = firstInterior
+        while (endInterior < steps && endInterior * stride - padding + kernelSize <= inputWidth) endInterior++
+
+        let kernelIndex = 0
+
+        // Two kernels x four steps = eight independent sums per pass over the window: each input value read
+        // serves two kernels, each weight four steps.
+        for (; kernelIndex + 2 <= this.nbKernels; kernelIndex += 2) {
+            const weightsA = this.weights[kernelIndex].values
+            const weightsB = this.weights[kernelIndex + 1].values
+            const biasA = biases[kernelIndex]
+            const biasB = biases[kernelIndex + 1]
+            const rowA = kernelIndex * outputWidth
+            const rowB = rowA + outputWidth
+            let step = firstInterior
+
+            for (; step + 4 <= endInterior; step += 4) {
+                const offset = step * stride - padding
+                let a0 = biasA, a1 = biasA, a2 = biasA, a3 = biasA
+                let b0 = biasB, b1 = biasB, b2 = biasB, b3 = biasB
 
                 for (let k = 0; k < kernelSize; k++) {
-                    const inputWidthOffset = offset + k
-
-                    // Padding: positions outside the input count as 0, so they add nothing.
-                    if (inputWidthOffset < 0 || inputWidthOffset >= inputWidth) {
-                        continue
-                    }
-
                     for (let d = 0; d < inputDepth; d++) {
-                        sum += inputValues[d * inputWidth + inputWidthOffset] * weights[d * kernelSize + k]
+                        const w = d * kernelSize + k
+                        const weightA = weightsA[w]
+                        const weightB = weightsB[w]
+                        const i = d * inputWidth + offset + k
+                        const x0 = inputValues[i]
+                        const x1 = inputValues[i + stride]
+                        const x2 = inputValues[i + 2 * stride]
+                        const x3 = inputValues[i + 3 * stride]
+                        a0 += x0 * weightA
+                        a1 += x1 * weightA
+                        a2 += x2 * weightA
+                        a3 += x3 * weightA
+                        b0 += x0 * weightB
+                        b1 += x1 * weightB
+                        b2 += x2 * weightB
+                        b3 += x3 * weightB
                     }
                 }
 
-                outputValues[kernelIndex * outputWidth + step] = sum
+                outputValues[rowA + step] = a0
+                outputValues[rowA + step + 1] = a1
+                outputValues[rowA + step + 2] = a2
+                outputValues[rowA + step + 3] = a3
+                outputValues[rowB + step] = b0
+                outputValues[rowB + step + 1] = b1
+                outputValues[rowB + step + 2] = b2
+                outputValues[rowB + step + 3] = b3
+            }
+
+            for (; step < endInterior; step++) {
+                outputValues[rowA + step] = this.convolveAt(weightsA, biasA, inputValues, inputWidth, inputDepth, step * stride - padding)
+                outputValues[rowB + step] = this.convolveAt(weightsB, biasB, inputValues, inputWidth, inputDepth, step * stride - padding)
+            }
+        }
+
+        for (; kernelIndex < this.nbKernels; kernelIndex++) {
+            const weights = this.weights[kernelIndex].values
+            const bias = biases[kernelIndex]
+            const row = kernelIndex * outputWidth
+
+            for (let step = firstInterior; step < endInterior; step++) {
+                outputValues[row + step] = this.convolveAt(weights, bias, inputValues, inputWidth, inputDepth, step * stride - padding)
+            }
+        }
+
+        // Edge steps (only with padding), one output at a time.
+        for (kernelIndex = 0; kernelIndex < this.nbKernels; kernelIndex++) {
+            for (let step = 0; step < steps; step++) {
+                if (step < firstInterior || step >= endInterior) {
+                    outputValues[kernelIndex * outputWidth + step] = this.convolveAt(this.weights[kernelIndex].values, biases[kernelIndex], inputValues, inputWidth, inputDepth, step * stride - padding)
+                }
             }
         }
 
         return this.output
+    }
+
+    /**
+     * One output: bias + the kernel's dot product with the input window starting at `offset`.
+     * Positions outside the input (padding) count as 0, so they add nothing.
+     */
+    convolveAt(weights, bias, inputValues, inputWidth, inputDepth, offset) {
+        const kernelSize = this.kernelSize
+        let sum = bias
+
+        for (let k = 0; k < kernelSize; k++) {
+            const inputWidthOffset = offset + k
+
+            if (inputWidthOffset < 0 || inputWidthOffset >= inputWidth) {
+                continue
+            }
+
+            for (let d = 0; d < inputDepth; d++) {
+                sum += inputValues[d * inputWidth + inputWidthOffset] * weights[d * kernelSize + k]
+            }
+        }
+
+        return sum
     }
 
     backPropagate() {

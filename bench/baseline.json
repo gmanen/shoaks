@@ -1,19 +1,19 @@
 {
   "node": "v22.23.5",
-  "date": "2026-12-10",
+  "date": "2026-12-14",
   "results": {
-    "brain.evaluate (shoak, 91 inputs)": 0.1332,
-    "quadtree.query r=300 (180 motiles)": 0.012,
-    "world.step (30 shoak brains, 150 foishes)": 5.7825,
-    "world.step (100 shoak brains, 500 foishes)": 18.2629,
-    "world.step (300 shoak brains, 1500 foishes)": 54.3725,
-    "scent.rebuild (150 foishes)": 0.1152,
-    "world.step (30 shoak brains, memory + smell)": 8.4994,
-    "world.step (30 shoak brains, 150 hybrid foishes)": 9.0528,
-    "world.step (30 shoak brains, 150 brain foishes)": 8.1712,
-    "world.step (30 shoak brains, 150 hybrid foishes, shoaks see shoaks)": 10.5457,
-    "world.step (30 shoak brains, 150 hybrid foishes, shoaks see shoaks + occlusion)": 9.2579,
-    "world.step (500 shoak brains thinking every 1, 500 foishes)": 78.1427,
-    "world.step (500 shoak brains thinking every 4, 500 foishes)": 21.0781
+    "brain.evaluate (shoak, 91 inputs)": 0.042,
+    "quadtree.query r=300 (180 motiles)": 0.0116,
+    "world.step (30 shoak brains, 150 foishes)": 5.7608,
+    "world.step (100 shoak brains, 500 foishes)": 8.8403,
+    "world.step (300 shoak brains, 1500 foishes)": 24.1166,
+    "scent.rebuild (150 foishes)": 0.1427,
+    "world.step (30 shoak brains, memory + smell)": 4.9551,
+    "world.step (30 shoak brains, 150 hybrid foishes)": 5.0194,
+    "world.step (30 shoak brains, 150 brain foishes)": 4.9203,
+    "world.step (30 shoak brains, 150 hybrid foishes, shoaks see shoaks)": 5.9752,
+    "world.step (30 shoak brains, 150 hybrid foishes, shoaks see shoaks + occlusion)": 5.5494,
+    "world.step (500 shoak brains thinking every 1, 500 foishes)": 58.7952,
+    "world.step (500 shoak brains thinking every 4, 500 foishes)": 12.9814
   }
 }

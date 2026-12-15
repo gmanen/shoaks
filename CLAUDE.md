@@ -117,11 +117,11 @@ The owner reviews and merges. Do not merge, force-push shared branches, or delet
   `size` deaths) rather than extinctions; `generation` in history and reports is the cohort number.
   50 cohorts take about 70000 ticks (~10 min per seed).
 - Performance: `Volume` stores its numbers in one flat `Float64Array` (`values`, index
-  `(d * height + h) * width + w`); `data[d][h]` rows are views into it. Hot loops use `values`. One shoak brain
-  forward pass is about 0.13 ms; `world.step` is about 6 ms with 30 brains and 54 ms with 300 (`yarn bench`).
-  `shoakThinkInterval` (like `foishThinkInterval`) lets shoaks think every N ticks: 500 brains take ~24 ms
-  per tick at 4. The conv layers and roulette selection are still most of a tick (roadmap task 25). Keep the summation order when touching them: seeded runs replay
-  bit for bit.
+  `(d * height + h) * width + w`); `data[d][h]` rows are views into it. Hot loops use `values`. Conv1D and FC
+  compute several outputs at once (independent sums, each in its original order). One shoak brain forward pass
+  is about 0.04 ms; `world.step` is about 4-6 ms with 30 brains and 24-30 ms with 300 (`yarn bench`).
+  `shoakThinkInterval` (like `foishThinkInterval`) lets shoaks think every N ticks: 500 brains take ~13-16 ms
+  per tick at 4. Keep the summation order when touching the layers: seeded runs replay bit for bit.
 - The browser page bundles p5 2.x, amCharts 4 and Bootstrap 4 from npm (no CDN tags). p5's Friendly Error
   System is compiled out via `IS_MINIFIED` in `vite.config.js`. p5 2.x silently draws white for
   `color('hsb(...)')` strings, so convert with `src/render/color.js` instead.
